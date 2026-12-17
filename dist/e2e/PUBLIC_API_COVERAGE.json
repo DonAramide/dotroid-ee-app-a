@@ -1,0 +1,13 @@
+{
+  "generated": "2026-12-17",
+  "source": "directive catalog only",
+  "sdkCommit": null,
+  "verifiedPass": 0,
+  "verifiedFail": 0,
+  "notSupported": 0,
+  "contractMismatch": 0,
+  "blocked": 38,
+  "notRun": 38,
+  "quickMic": "NOT_APPLICABLE",
+  "note": "No typed App B invocation was made. BLOCKED is not PASS."
+}

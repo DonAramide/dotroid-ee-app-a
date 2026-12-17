@@ -1,0 +1,3 @@
+1a2eafc1948af09dfcc37d916b2a242237574f0b6be19ef033fcf8bb3d4e13c2  com.dotroid.ee-0.5.0-e32.apk
+c012408191c95958daba762e770ecdf191d63a14ef07cee186f7f91e98396bea  com.dotroid.ee.adapter.topwise-0.4.0-phase3c3.apk
+b19eedd4cd8b3c15634a4e30bc4632f5ed9935a20557f9197a939f132624ef5f  com.dotroid.ee.integrationlab-1.0.0-lab.apk

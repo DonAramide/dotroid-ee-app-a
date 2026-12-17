@@ -1,0 +1,32 @@
+{
+  "generated": "2026-12-17",
+  "verdict": "APP_A_APP_B_E2E_LAB_QUALIFICATION_BLOCKED",
+  "appA": {
+    "commit": "b9048bf6098cc36ffb1d18c916740d7a9a4a0e7b",
+    "installedVersion": "1.0.0-lab"
+  },
+  "appB": {
+    "commit": null,
+    "installedVersion": "0.5.0-e32",
+    "classification": "PROVENANCE_UNVERIFIED"
+  },
+  "device": {
+    "serial": "HE8558H000567",
+    "model": "MP45P",
+    "sdk": 27,
+    "display": "Z3326AE_ETRANZACT_MP45P_TSEC_V2.0.5_user"
+  },
+  "counts": {
+    "pass": 4,
+    "fail": 0,
+    "blocked": 14,
+    "notRun": 17
+  },
+  "payment": {
+    "historicalRequestId": "12ce5aa6-4b6c-4a65-9117-3a9d72775eaa",
+    "outcome": "NOT_SUBMITTED",
+    "error": "SDK_ARTIFACT_MISSING",
+    "cardRead": false,
+    "liveProcessor": false
+  }
+}
