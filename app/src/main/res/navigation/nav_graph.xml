@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/homeFragment">
+
+    <fragment
+        android:id="@+id/homeFragment"
+        android:name="com.dotroid.ee.integrationlab.home.HomeFragment"
+        android:label="Integration Lab" />
+    <fragment
+        android:id="@+id/settingsFragment"
+        android:name="com.dotroid.ee.integrationlab.settings.SettingsFragment"
+        android:label="Settings" />
+    <fragment
+        android:id="@+id/payFragment"
+        android:name="com.dotroid.ee.integrationlab.pay.PayFragment"
+        android:label="Pay" />
+    <fragment
+        android:id="@+id/updatesFragment"
+        android:name="com.dotroid.ee.integrationlab.updates.UpdatesFragment"
+        android:label="Updates" />
+    <fragment
+        android:id="@+id/explorerFragment"
+        android:name="com.dotroid.ee.integrationlab.explorer.ExplorerFragment"
+        android:label="AIDL Explorer" />
+    <fragment
+        android:id="@+id/entryFragment"
+        android:name="com.dotroid.ee.integrationlab.explorer.EntryFragment"
+        android:label="Entry" />
+    <fragment
+        android:id="@+id/runnerFragment"
+        android:name="com.dotroid.ee.integrationlab.runner.RunnerFragment"
+        android:label="Test Runner" />
+    <fragment
+        android:id="@+id/securityFragment"
+        android:name="com.dotroid.ee.integrationlab.securitytests.SecurityFragment"
+        android:label="Security" />
+    <fragment
+        android:id="@+id/reportsFragment"
+        android:name="com.dotroid.ee.integrationlab.reports.ReportsFragment"
+        android:label="Reports" />
+    <fragment
+        android:id="@+id/diagnosticsFragment"
+        android:name="com.dotroid.ee.integrationlab.reports.DiagnosticsFragment"
+        android:label="Diagnostics" />
+    <fragment
+        android:id="@+id/guideFragment"
+        android:name="com.dotroid.ee.integrationlab.reports.GuideFragment"
+        android:label="SDK Guide" />
+</navigation>

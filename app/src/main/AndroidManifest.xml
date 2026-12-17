@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <package android:name="com.dotroid.ee" />
+        <intent>
+            <action android:name="com.dotroid.ee.action.BIND_EE_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="com.dotroid.ee.action.BIND_PAYMENT_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="com.dotroid.ee.action.BIND_CONFIGURATION_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="com.dotroid.ee.action.SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="com.dotroid.ee.action.UPDATES" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".IntegrationLabApp"
+        android:allowBackup="false"
+        android:icon="@drawable/ic_lab"
+        android:label="@string/app_name"
+        android:roundIcon="@drawable/ic_lab"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.IntegrationLab">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

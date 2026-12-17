@@ -1,0 +1,9 @@
+{
+  "source": "PublicContractCatalog",
+  "discoveredFromAppB": 0,
+  "directiveMethods": 38,
+  "futureNotApplicable": 1,
+  "implementedAndAvailable": 0,
+  "documentedNotImplemented": 38,
+  "note": "Inventory coverage is not runtime qualification. Each directive method has automated id AUTO-<interface>-<method> and returns SDK_ARTIFACT_MISSING until the public AAR exists."
+}

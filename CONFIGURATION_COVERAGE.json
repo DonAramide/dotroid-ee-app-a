@@ -1,0 +1,8 @@
+{
+  "source": "DIRECTIVE_NAMES_UNVERIFIED",
+  "propertyCount": 52,
+  "readFromAppB": false,
+  "localEditorCoverage": "every catalogued property",
+  "mandatoryLocalRules": ["showAmount", "showCurrency", "showResultScreen", "showResponseCode"],
+  "appBApply": "BLOCKED"
+}

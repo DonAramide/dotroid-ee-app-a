@@ -1,0 +1,14 @@
+{
+  "jvmUnitTests": {
+    "suite": "com.dotroid.ee.integrationlab.model.CorePolicyTest",
+    "tests": 20,
+    "failures": 0,
+    "errors": 0,
+    "evidenceClass": "APP_A_POLICY"
+  },
+  "inAppQualificationRunner": "NOT_RUN",
+  "crossProcessBinder": "NOT_RUN",
+  "emulator": "NOT_AVAILABLE",
+  "physicalHardware": "NOT_RUN",
+  "note": "JVM passes are local policy tests. They are not App B qualification passes. BLOCKED is not counted as PASS."
+}
