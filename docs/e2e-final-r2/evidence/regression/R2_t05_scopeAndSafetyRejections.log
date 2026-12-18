@@ -1,0 +1,54 @@
+# t05_scopeAndSafetyRejections package=com.dotroid.ee.integrationlab 2026-12-18T23:00:09.1420335+01:00
+## instrumentation
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+## EE_R2
+12-18 23:00:07.319 I/EE_R2   (31509): reject-case foreign-merchant msg=resultCode=REJECTED status=FAILED launchRequired=false error=payments_disabled APP_B_EXTERNAL_LAB_EXECUTION_REQUIRED code=PAYMENTS_DISABLED status=
+12-18 23:00:07.392 I/EE_R2   (31509): reject-case foreign-terminal msg=resultCode=REJECTED status=FAILED launchRequired=false error=payments_disabled APP_B_EXTERNAL_LAB_EXECUTION_REQUIRED code=PAYMENTS_DISABLED status=
+12-18 23:00:07.438 I/EE_R2   (31509): reject-case live-processor msg=resultCode=REJECTED status=FAILED launchRequired=false error=payments_disabled APP_B_EXTERNAL_LAB_EXECUTION_REQUIRED code=PAYMENTS_DISABLED status=
+12-18 23:00:07.489 I/EE_R2   (31509): reject-case zero-amount msg=resultCode=REJECTED status=FAILED launchRequired=false error=amount_must_be_positive code=INVALID_REQUEST status=
+## App B / adapter
+12-18 22:59:57.249 W/InputDispatcher(  711): channel '73add79 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity (server)' ~ Consumer closed input channel or an error occurred.  events=0x9
+12-18 22:59:57.249 E/InputDispatcher(  711): channel '73add79 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity (server)' ~ Channel is unrecoverably broken and will be disposed!
+12-18 22:59:57.252 I/WindowManager(  711): WIN DEATH: Window{73add79 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity}
+12-18 22:59:57.252 W/InputDispatcher(  711): Attempted to unregister already unregistered input channel '73add79 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity (server)'
+12-18 22:59:57.274 D/SurfaceFlinger(  353):     remove: com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0
+12-18 22:59:57.274 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabac4000,id:319,api:1,p:-1,c:-1) disconnect(C)
+12-18 22:59:57.275 I/BufferQueue(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabac4000,id:319,api:1,p:-1,c:-1) ~BufferQueueCore
+12-18 22:59:57.296 I/TopwiseBindSvc(30773): EE unbound from TopwiseAdapterBindService; cleaning active HAL sessions
+12-18 22:59:57.314 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:57.315 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:57.317 I/TopwiseIccReader(30773): cancel requested
+12-18 22:59:57.319 I/TopwiseRfCardReader(30773): RF cancel
+12-18 22:59:57.320 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:57.322 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:57.323 I/TopwiseDeviceSvc(30773): CloudPOS resources released
+12-18 22:59:57.325 I/TopwiseAdapterSession(30773): session stopped
+12-18 22:59:57.331 I/TopwiseIccReader(30773): cancel requested
+12-18 22:59:57.332 I/TopwiseRfCardReader(30773): RF cancel
+12-18 22:59:57.334 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:57.335 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:57.337 I/TopwiseDeviceSvc(30773): CloudPOS resources released
+12-18 22:59:57.338 I/TopwiseAdapterSession(30773): session stopped
+12-18 22:59:57.345 I/TopwiseHalEngine(30773): TopwiseAdapterHalEngine stopped reason=service_on_destroy
+12-18 23:00:05.593 I/ActivityManager(  711): Start proc 31543:com.dotroid.ee:ee/u0a131 for service com.dotroid.ee/.app.payment.PaymentHostService
+12-18 23:00:07.079 I/EeHostService(31543): onBind handing out manager binder; AIDL re-auth required
+12-18 23:00:07.872 I/TopwiseAdapterApp(31572): Topwise adapter app start v=0.4.0-phase3c3
+12-18 23:00:07.979 I/TopwiseBindSvc(31572): TopwiseAdapterBindService started in :adapter pid=31572 uid=10130 instance=tw-inst-e872a786-3d2
+12-18 23:00:07.985 I/TopwiseBindSvc(31572): Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 23:00:07.991 I/TopwiseBindSvc(31572): EE unbound from TopwiseAdapterBindService; cleaning active HAL sessions
+12-18 23:00:07.995 I/TopwiseIccReader(31572): icc resources released
+12-18 23:00:07.997 I/TopwiseRfCardReader(31572): RF resources released
+12-18 23:00:07.999 I/TopwiseIccReader(31572): cancel requested
+12-18 23:00:08.000 I/TopwiseRfCardReader(31572): RF cancel
+12-18 23:00:08.002 I/TopwiseRfCardReader(31572): RF resources released
+12-18 23:00:08.003 I/TopwiseIccReader(31572): icc resources released
+12-18 23:00:08.005 I/TopwiseDeviceSvc(31572): CloudPOS resources released
+12-18 23:00:08.008 I/TopwiseAdapterSession(31572): session stopped
+12-18 23:00:08.010 I/TopwiseIccReader(31572): cancel requested
+12-18 23:00:08.012 I/TopwiseRfCardReader(31572): RF cancel
+12-18 23:00:08.013 I/TopwiseRfCardReader(31572): RF resources released
+12-18 23:00:08.015 I/TopwiseIccReader(31572): icc resources released
+12-18 23:00:08.016 I/TopwiseDeviceSvc(31572): CloudPOS resources released
+12-18 23:00:08.018 I/TopwiseAdapterSession(31572): session stopped
+12-18 23:00:08.021 I/TopwiseHalEngine(31572): TopwiseAdapterHalEngine stopped reason=service_on_destroy

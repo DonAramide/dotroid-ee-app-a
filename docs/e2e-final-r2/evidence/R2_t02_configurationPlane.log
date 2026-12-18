@@ -1,0 +1,20 @@
+# t02_configurationPlane package=com.dotroid.ee.integrationlab 2026-12-18T16:03:05.5931643+01:00
+## instrumentation
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+## EE_R2
+12-18 16:03:03.975 I/EE_R2   (11723): IConfigurationService.getConfigurationSchema category=PASS code=OK msg=schemaChars=965
+12-18 16:03:03.997 I/EE_R2   (11723): IConfigurationService.getEffectiveConfiguration category=PASS code=OK msg=scope=ADMIN_DEFAULTS chars=96
+12-18 16:03:04.039 I/EE_R2   (11723): IConfigurationService.validateConfiguration category=PASS code=OK msg=valid=true
+12-18 16:03:04.055 I/EE_R2   (11723): IConfigurationService.applyConfiguration category=FAIL code=UNAUTHORIZED msg=applied=false version=1
+12-18 16:03:04.070 I/EE_R2   (11723): IConfigurationService.resetConfiguration category=REJECTED code=UNAUTHORIZED msg=applied=false version=1
+12-18 16:03:04.070 I/EE_R2   (11723): CONFIG_WRITE not granted: applyApplied=false resetApplied=false
+## App B / adapter
+12-18 16:03:03.887 I/EeHostService(27357): onBind handing out manager binder; AIDL re-auth required
+12-18 16:03:04.028 I/TopwiseAdapterSession(27384): start bind success=true state=CONNECTED err=null
+12-18 16:03:04.042 E/AdapterConnector(27357): HAL_HANDSHAKE pkg=com.dotroid.ee.adapter.topwise id=topwise-mp45p-lab model=MP45P fw=2.1.69 initOk=true initCode=0 initMsg=adapter initialized (MP45P) cloudPos=true healthState=AVAILABLE isAvailable=true
+12-18 16:03:04.049 W/ConfigurationHostService(27357): config_privilege_denied:CONFIG_WRITE
+12-18 16:03:04.065 W/ConfigurationHostService(27357): config_privilege_denied:CONFIG_WRITE
+12-18 16:03:04.076 E/AdapterConnector(27357): REGISTER_RESULT id=topwise-mp45p-lab state=AVAILABLE reason=registered_and_available eligibleMetaCount=1 availableMetaCount=1
+12-18 16:03:04.112 I/TopwiseDeviceSvc(27384): CloudPOS resources released
+12-18 16:03:04.113 I/TopwiseAdapterSession(27384): session stopped

@@ -1,0 +1,53 @@
+12-18 11:06:06.959   711   824 D PackageInstaller: sendTopwiseAppInstallBroadcast packageName=com.dotroid.ee.integrationlab.test,returnCode=1,statusCode=0
+12-18 11:06:06.973   711   824 W ContextImpl: Calling a method in the system process without a qualified user: android.app.ContextImpl.sendBroadcast:967 com.android.server.pm.PackageInstallerService$PackageInstallObserverAdapter.sendTopwiseAppInstallBroadcast:953 com.android.server.pm.PackageInstallerService$PackageInstallObserverAdapter.onPackageInstalled:943 android.app.PackageInstallObserver$1.onPackageInstalled:34 com.android.server.pm.PackageInstallerSession.dispatchSessionFinished:1483 
+12-18 11:06:06.982   711   824 E ActivityManager: Sending non-protected broadcast com.topwise.appstore.ACTION_INSTALL_COMMIT from system 711:system/1000 pkg android
+12-18 11:06:06.982   711   824 E ActivityManager: 	at com.android.server.pm.PackageInstallerService$PackageInstallObserverAdapter.sendTopwiseAppInstallBroadcast(PackageInstallerService.java:953)
+12-18 11:06:10.203   711 28250 W ActivityManager: Scheduling restart of crashed service com.dotroid.ee/.app.EeHostService in 17755ms
+12-18 11:06:10.206   711 28250 I ActivityManager:   Force stopping service ServiceRecord{e6cafde u0 com.dotroid.ee/.app.EeHostService}
+12-18 11:06:15.861   711 28250 I ActivityManager: Start proc 27357:com.dotroid.ee:ee/u0a131 for service com.dotroid.ee/.app.payment.PaymentHostService
+12-18 11:06:16.484 27357 27357 I EeHostService: onBind handing out manager binder; AIDL re-auth required
+12-18 11:06:16.522 27322 27347 I EE_E2E  : connect state=CONNECTED entry=true payment=true config=true auth=CERTIFICATE_MATCH detail=SDK present. Planes up: 3 of 3. payment=true configuration=true entry=true.
+12-18 11:06:16.565 27322 27347 I EE_E2E  : getServiceInfo category=PASS code=OK msg=protocol=1001 package=com.dotroid.ee version=0.5.1-e32-lab
+12-18 11:06:16.601 27322 27347 I EE_E2E  : getConfigurationSchema category=PASS code=OK msg=schemaChars=965
+12-18 11:06:16.664   711 24768 I ActivityManager: Start proc 27384:com.dotroid.ee.adapter.topwise:adapter/u0a130 for service com.dotroid.ee.adapter.topwise/.TopwiseAdapterBindService
+12-18 11:06:16.865 27384 27384 I TopwiseAdapterApp: Topwise adapter app start v=0.4.0-phase3c3
+12-18 11:06:16.915 27384 27384 I TopwiseBindSvc: TopwiseAdapterBindService started in :adapter pid=27384 uid=10130 instance=tw-inst-0d8e07e7-866
+12-18 11:06:16.918 27384 27384 I TopwiseBindSvc: Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 11:06:17.055 27384 27384 I TopwiseDeviceSvc: CloudPOS connected
+12-18 11:06:17.074 27384 27397 I TopwiseAdapterSession: start bind success=true state=CONNECTED err=null
+12-18 11:06:17.093 27357 27383 E AdapterConnector: HAL_HANDSHAKE pkg=com.dotroid.ee.adapter.topwise id=topwise-mp45p-lab model=MP45P fw=2.1.69 initOk=true initCode=0 initMsg=adapter initialized (MP45P) cloudPos=true healthState=AVAILABLE isAvailable=true
+12-18 11:06:17.094 27384 27399 I TopwiseAdapterSession: start bind success=true state=CONNECTED err=null
+12-18 11:06:17.108 27357 27369 E AdapterConnector: HAL_HANDSHAKE pkg=com.dotroid.ee.adapter.topwise id=topwise-mp45p-lab model=MP45P fw=2.1.69 initOk=true initCode=0 initMsg=adapter initialized (MP45P) cloudPos=true healthState=AVAILABLE isAvailable=true
+12-18 11:06:17.137 27357 27383 E AdapterConnector: REGISTER_RESULT id=topwise-mp45p-lab state=AVAILABLE reason=registered_and_available eligibleMetaCount=1 availableMetaCount=1
+12-18 11:06:17.148 27357 27369 E AdapterConnector: REGISTER_RESULT id=topwise-mp45p-lab state=AVAILABLE reason=registered_and_available eligibleMetaCount=1 availableMetaCount=1
+12-18 11:06:17.178 27322 27347 I EE_E2E  : discoverAdapters category=PASS code=OK msg=success=true adapters=1
+12-18 11:06:17.264 27322 27347 I EE_E2E  : submit category=FAIL code=SENSITIVE_METADATA_REJECTED msg=resultCode=REJECTED status=FAILED launchRequired=false error=c5:FORBIDDEN_KEY:businessMetadata.description:key_not_allowlisted auth=true
+12-18 11:06:17.323   711 28250 I ActivityManager: START u0 {act=com.dotroid.ee.action.SETTINGS flg=0x10000000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.SettingsActivity (has extras)} from uid 10139
+12-18 11:06:17.389 27322 27347 I EE_E2E  : SETTINGS launched=true msg=SETTINGS launched with engine-issued token. Token value not logged.
+12-18 11:06:17.443   711  1162 I ActivityManager: START u0 {act=com.dotroid.ee.action.UPDATES flg=0x10000000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.UpdatesActivity (has extras)} from uid 10139
+12-18 11:06:17.463 27322 27347 I EE_E2E  : UPDATES launched=true msg=UPDATES launched with engine-issued token. Token value not logged.
+12-18 11:06:17.489   711 28250 V WindowManager: Set focused app to: AppWindowToken{f60c8fd token=Token{41d4d66 ActivityRecord{4c9d1c1 u0 com.dotroid.ee/.app.ui.UpdatesActivity t36}}} old focus=AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} moveFocusNow=true
+12-18 11:06:17.555   343   535 I vendor.mediatek.hardware.power@1.1-impl: notifyAppState pack:com.dotroid.ee, act:com.dotroid.ee.app.ui.UpdatesActivity, pid:27357, state:1
+12-18 11:06:18.142 27357 27357 D WindowClient: Add to mViews: DecorView@a6ec8db[UpdatesActivity], this = android.view.WindowManagerGlobal@6c06f78
+12-18 11:06:18.183 27357 27357 D ViewRootImpl[UpdatesActivity]: hardware acceleration = true , fakeHwAccelerated = false, sRendererDisabled = false, forceHwAccelerated = false, sSystemRendererDisabled = false
+12-18 11:06:18.196 27357 27357 V PhoneWindow: DecorView setVisiblity: visibility = 0, Parent = ViewRoot{b63651 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity,ident = 0}, this = DecorView@a6ec8db[UpdatesActivity]
+12-18 11:06:18.283 27384 27396 I TopwiseIccReader: icc resources released
+12-18 11:06:18.285 27384 27396 I TopwiseRfCardReader: RF resources released
+12-18 11:06:18.304 27384 27397 I TopwiseIccReader: icc resources released
+12-18 11:06:18.305 27384 27397 I TopwiseRfCardReader: RF resources released
+12-18 11:06:18.307 27384 27397 I TopwiseIccReader: cancel requested
+12-18 11:06:18.309 27384 27397 I TopwiseRfCardReader: RF cancel
+12-18 11:06:18.311 27384 27397 I TopwiseRfCardReader: RF resources released
+12-18 11:06:18.312 27384 27397 I TopwiseIccReader: icc resources released
+12-18 11:06:18.317 27384 27397 I TopwiseDeviceSvc: CloudPOS resources released
+12-18 11:06:18.319 27384 27397 I TopwiseAdapterSession: session stopped
+12-18 11:06:18.497   711 28250 I WindowManager: Relayout Window{3bae6d9 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity}: oldVis=4 newVis=0 focusMayChange = true
+12-18 11:06:18.508   353   353 I BufferQueueConsumer: [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabae6000,id:200,api:0,p:-1,c:353) setConsumerName: com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0
+12-18 11:06:18.508   353   353 I BufferQueueConsumer: [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabae6000,id:200,api:0,p:-1,c:353) setDefaultBufferSize: width=320 height=480
+12-18 11:06:18.520   711 28250 V WindowManager: Changing focus from null to Window{3bae6d9 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity} Callers=com.android.server.wm.WindowManagerService.relayoutWindow:2176 com.android.server.wm.Session.relayout:239 android.view.IWindowSession$Stub.onTransact:286 com.android.server.wm.Session.onTransact:163 
+12-18 11:06:18.520   711 28250 D WindowManager: Input focus has changed to Window{3bae6d9 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity}
+12-18 11:06:18.534   711   818 I WindowManager: Focus moving from null to Window{3bae6d9 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity}
+12-18 11:06:18.948 27412 27412 I Setting/RequestDebugRunnable: URL:https://appAfrica.topwisesz.com:443/appmarket/device/adbauth
+12-18 11:06:19.141   353   467 I BufferQueueProducer: [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabae6000,id:200,api:1,p:27357,c:353) connect(P): api=1 producer=(27357:com.dotroid.ee:ee) producerControlledByApp=true
+12-18 11:06:19.317   711  1144 D IdleScreen: activityIdleScreen: android.app.ContextImpl@85ec46d mNotifyNeeded: false idleIntent: Intent { act=com.dotroid.ee.action.UPDATES flg=0x10000000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.UpdatesActivity (has extras) }
+12-18 11:06:19.357   711   818 I ActivityManager: Displayed com.dotroid.ee/.app.ui.UpdatesActivity: +1s844ms

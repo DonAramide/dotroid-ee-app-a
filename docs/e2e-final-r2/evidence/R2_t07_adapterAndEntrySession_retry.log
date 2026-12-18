@@ -1,0 +1,45 @@
+﻿# t07 retry (card removed first, insert-on-prompt) device-side log; host adb transport dropped ~22:39:23, instrumentation completed on device
+12-18 22:38:51.344 I/ADB_SERVICES(  359): service_to_fd shell,v2,TERM=dumb,raw:am instrument -w -r -e detect true -e detectWaitMs 45000 -e technologies CONTACT -e class com.dotroid.ee.integrationlab.R2QualificationTest#t07_adapterAndEntrySession com.dotroid.ee.integrationlab.test/androidx.test.runner.AndroidJUnitRunner
+12-18 22:38:54.155 W/zygote  (27980): Found duplicated class when checking oat files: 'Ljunit/runner/BaseTestRunner;' in /data/app/com.dotroid.ee.integrationlab.test--L3x298skNOCKKwMU6Xutg==/base.apk and /system/framework/android.test.runner.jar
+12-18 22:38:55.336 I/TestRunner(27980): run started: 1 tests
+12-18 22:38:55.348 I/TestRunner(27980): started: t07_adapterAndEntrySession(com.dotroid.ee.integrationlab.R2QualificationTest)
+12-18 22:38:57.147 I/TopwiseDeviceSvc(28040): CloudPOS connected
+12-18 22:38:57.179 I/TopwiseAdapterSession(28040): start bind success=true state=CONNECTED err=null
+12-18 22:38:57.201 I/TopwiseAdapterSession(28040): start bind success=true state=CONNECTED err=null
+12-18 22:38:57.202 E/AdapterConnector(28014): HAL_HANDSHAKE pkg=com.dotroid.ee.adapter.topwise id=topwise-mp45p-lab model=MP45P fw=2.1.69 initOk=true initCode=0 initMsg=adapter initialized (MP45P) cloudPos=true healthState=AVAILABLE isAvailable=true
+12-18 22:38:57.215 E/AdapterConnector(28014): HAL_HANDSHAKE pkg=com.dotroid.ee.adapter.topwise id=topwise-mp45p-lab model=MP45P fw=2.1.69 initOk=true initCode=0 initMsg=adapter initialized (MP45P) cloudPos=true healthState=AVAILABLE isAvailable=true
+12-18 22:38:57.246 E/AdapterConnector(28014): REGISTER_RESULT id=topwise-mp45p-lab state=AVAILABLE reason=registered_and_available eligibleMetaCount=1 availableMetaCount=1
+12-18 22:38:57.258 E/AdapterConnector(28014): REGISTER_RESULT id=topwise-mp45p-lab state=AVAILABLE reason=registered_and_available eligibleMetaCount=1 availableMetaCount=1
+12-18 22:38:57.302 I/EE_R2   (27980): IEEManager.discoverAdapters category=PASS code=OK msg=success=true adapters=1
+12-18 22:38:57.347 I/EE_R2   (27980): IEEManager.getAdapterInfo category=PASS code=OK msg=com.dotroid.ee.adapter.topwise
+12-18 22:38:57.522 I/EE_R2   (27980): IEEManager.openEntrySession category=PASS code=OK msg=session=ee-sess-17581eb5-7e5
+12-18 22:38:57.541 I/EE_R2   (27980): IEntrySession.getSupportedEntryTechnologies category=PASS code=OK msg=success=true method=getSupportedEntryTechnologies
+12-18 22:38:57.554 I/EE_R2   (27980): IEntrySession.readNonFinancialStatus category=PASS code=OK msg=success=true method=readNonFinancialStatus
+12-18 22:38:57.647 I/EE_R2   (27980): IEntrySession.startDetection category=PASS code=OK msg=success=true
+12-18 22:38:57.647 I/EE_R2   (27980): DETECTION_WINDOW_OPEN present LAB test card now
+12-18 22:38:57.678 I/TopwiseIccReader(28040): icc open ok; polling presence
+12-18 22:39:42.809 I/EE_R2   (27980): IEntrySession.readNonFinancialStatus category=PASS code=OK msg=success=true method=readNonFinancialStatus
+12-18 22:39:42.850 I/TopwiseIccReader(28040): cancel requested
+12-18 22:39:42.850 I/TopwiseIccReader(28040): cancel requested
+12-18 22:39:42.883 I/TopwiseIccReader(28040): icc resources released
+12-18 22:39:42.885 I/TopwiseRfCardReader(28040): RF resources released
+12-18 22:39:42.897 I/TopwiseIccReader(28040): icc resources released
+12-18 22:39:42.901 I/TopwiseIccReader(28040): icc resources released
+12-18 22:39:42.902 I/TopwiseRfCardReader(28040): RF resources released
+12-18 22:39:42.995 I/EE_R2   (27980): IEntrySession.cancelDetection category=PASS code=OK msg=success=true
+12-18 22:39:43.021 I/TopwiseIccReader(28040): icc resources released
+12-18 22:39:43.023 I/TopwiseRfCardReader(28040): RF resources released
+12-18 22:39:43.099 I/EE_R2   (27980): IEntrySession.requestSafeCleanup category=PASS code=OK msg=success=true
+12-18 22:39:43.175 I/EE_R2   (27980): IEntrySession.releaseSession category=PASS code=OK msg=success=true
+12-18 22:39:43.227 I/TestRunner(27980): finished: t07_adapterAndEntrySession(com.dotroid.ee.integrationlab.R2QualificationTest)
+12-18 22:39:43.242 I/TestRunner(27980): run finished: 1 tests, 0 failed, 0 ignored
+12-18 22:39:43.335 I/TopwiseIccReader(28040): icc resources released
+12-18 22:39:43.336 I/TopwiseRfCardReader(28040): RF resources released
+12-18 22:39:43.347 I/TopwiseIccReader(28040): icc resources released
+12-18 22:39:43.349 I/TopwiseRfCardReader(28040): RF resources released
+12-18 22:39:43.351 I/TopwiseIccReader(28040): cancel requested
+12-18 22:39:43.353 I/TopwiseRfCardReader(28040): RF cancel
+12-18 22:39:43.356 I/TopwiseRfCardReader(28040): RF resources released
+12-18 22:39:43.357 I/TopwiseIccReader(28040): icc resources released
+12-18 22:39:43.363 I/TopwiseDeviceSvc(28040): CloudPOS resources released
+12-18 22:39:43.364 I/TopwiseAdapterSession(28040): session stopped

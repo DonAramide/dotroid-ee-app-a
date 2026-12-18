@@ -1,0 +1,14 @@
+# t06_recoveryAfterProcessDeath package=com.dotroid.ee.integrationlab 2026-12-18T22:19:28.8734833+01:00
+## instrumentation
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+## EE_R2
+12-18 22:19:26.974 I/EE_R2   (25683): post-death connect state=CONNECTED instance=ee-inst-81b8900d-ac1
+12-18 22:19:27.013 I/EE_R2   (25683): post-death status requestId=r2-36256a72-7aee-42f7-bc2c-9afdb94ecfd9 msg=status=APPROVED terminal=CONFIRMED_PROCESSED
+12-18 22:19:27.069 I/EE_R2   (25683): IPaymentService.replayEvents category=PASS code=OK msg=events=3
+12-18 22:19:27.252 I/EE_R2   (25683): post-death duplicate msg=resultCode=DUPLICATE status=APPROVED launchRequired=false
+## App B / adapter
+12-18 22:19:26.181 I/ActivityManager(  711): Start proc 25716:com.dotroid.ee:ee/u0a131 for service com.dotroid.ee/.app.payment.PaymentHostService
+12-18 22:19:26.945 I/EeHostService(25716): onBind handing out manager binder; AIDL re-auth required
+12-18 22:19:27.338 I/TopwiseBindSvc(25742): TopwiseAdapterBindService started in :adapter pid=25742 uid=10130 instance=tw-inst-0561a6df-86f
+12-18 22:19:27.341 I/TopwiseBindSvc(25742): Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND

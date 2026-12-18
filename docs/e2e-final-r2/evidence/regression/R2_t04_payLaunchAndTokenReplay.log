@@ -1,0 +1,272 @@
+# t04_payLaunchAndTokenReplay package=com.dotroid.ee.integrationlab 2026-12-18T22:59:58.3283359+01:00
+## instrumentation
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+## EE_R2
+12-18 22:59:20.186 I/EE_R2   (31202): conflicting-duplicate msg=resultCode=CONFLICT status=APPROVED launchRequired=false error=idempotency_conflict code=CONFLICT
+12-18 22:59:20.203 I/EE_R2   (31202): replay from 0 msg=events=3 hasMore=false next=3
+12-18 22:59:20.240 I/EE_R2   (31202): IPaymentService.replayEvents category=PASS code=OK msg=events=0
+12-18 22:59:20.241 I/EE_R2   (31202): replay past end msg=events=0
+12-18 22:59:20.311 I/EE_R2   (31202): cancel-after-terminal category=PASS code=OK msg=cancel success=true
+12-18 22:59:29.821 I/EE_R2   (31264): registerListener success=true code=0
+12-18 22:59:29.946 I/EE_R2   (31264): pay submit resultCode=ACCEPTED launchRequired=true descriptorTokenPresent=true
+12-18 22:59:32.962 I/EE_R2   (31264): listener delivered=[1:TRANSACTION_ACCEPTED:ACCEPTED, 2:TRANSACTION_PROCESSING:PROCESSING, 3:TRANSACTION_COMPLETED:APPROVED] replay=[1:TRANSACTION_ACCEPTED:ACCEPTED, 2:TRANSACTION_PROCESSING:PROCESSING, 3:TRANSACTION_COMPLETED:APPROVED] match=true
+12-18 22:59:32.971 I/EE_R2   (31264): status=APPROVED
+12-18 22:59:33.005 I/EE_R2   (31264): createLaunchDescriptor tokenPresent=true expiresInMs=59983
+12-18 22:59:36.164 I/EE_R2   (31264): PAY first launch pkg=com.dotroid.ee denied=false visible=[PAY, Approved, 500000 NGN, [LAB] Approved (synthetic), PURCHASE txn=txn-fb241223-e02d-4ec2-be44-46a7d28168d4 req=r2]
+12-18 22:59:41.269 I/EE_R2   (31264): PAY token replay denied=true
+12-18 22:59:45.019 I/EE_R2   (31264): PAY forged token denied=true
+12-18 22:59:47.296 I/EE_R2   (31264): SETTINGS first launch shown=true
+12-18 22:59:52.633 I/EE_R2   (31264): SETTINGS token replay shown=false
+12-18 22:59:55.935 I/EE_R2   (31264): UPDATES launch pkg=com.dotroid.ee denied=false lines=3 mentionsPayRequest=true
+## App B / adapter
+12-18 22:59:20.345 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:20.346 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:20.354 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:20.356 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:20.357 I/TopwiseIccReader(30773): cancel requested
+12-18 22:59:20.359 I/TopwiseRfCardReader(30773): RF cancel
+12-18 22:59:20.360 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:20.361 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:20.365 I/TopwiseDeviceSvc(30773): CloudPOS resources released
+12-18 22:59:20.366 I/TopwiseAdapterSession(30773): session stopped
+12-18 22:59:33.020 I/ActivityManager(  711): START u0 {act=com.dotroid.ee.action.PAY flg=0x10008000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.PayActivity (has extras)} from uid 10139
+12-18 22:59:33.076 D/View    (30747): [Warning] assignParent to null: this = DecorView@b63651[SettingsActivity]
+12-18 22:59:33.086 V/WindowManager(  711): Changing focus from Window{8c7309c u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity} to null Callers=com.android.server.wm.DisplayContent.layoutAndAssignWindowLayersIfNeeded:2314 com.android.server.wm.StackWindowController.positionChildAtTop:159 com.android.server.am.ActivityStack.moveToFront:871 com.android.server.am.ActivityStack.moveToFront:849 
+12-18 22:59:33.090 I/WindowManager(  711): Focus moving from Window{8c7309c u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity} to null
+12-18 22:59:33.102 D/WindowClient(30747): Remove from mViews: DecorView@b63651[SettingsActivity], this = android.view.WindowManagerGlobal@5c7feb6
+12-18 22:59:33.130 V/WindowManager(  711): Set focused app to: AppWindowToken{24a39d9 token=Token{84aacdd ActivityRecord{51b8b4 u0 com.dotroid.ee/.app.ui.PayActivity t73}}} old focus=AppWindowToken{e7a94b1 token=Token{85e8a35 ActivityRecord{8efd46c u0 com.dotroid.ee/.app.ui.UpdatesActivity t73}}} moveFocusNow=true
+12-18 22:59:33.138 I/vendor.mediatek.hardware.power@1.1-impl(  343): notifyAppState pack:com.dotroid.ee, act:com.dotroid.ee.app.ui.PayActivity, pid:30747, state:1
+12-18 22:59:33.345 D/WindowClient(30747): Add to mViews: DecorView@d988dc8[PayActivity], this = android.view.WindowManagerGlobal@5c7feb6
+12-18 22:59:33.350 D/ViewRootImpl[PayActivity](30747): hardware acceleration = true , fakeHwAccelerated = false, sRendererDisabled = false, forceHwAccelerated = false, sSystemRendererDisabled = false
+12-18 22:59:33.358 V/PhoneWindow(30747): DecorView setVisiblity: visibility = 0, Parent = ViewRoot{6a74647 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity,ident = 2}, this = DecorView@d988dc8[PayActivity]
+12-18 22:59:33.471 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.97 cannot be handled by hwcomposer
+12-18 22:59:33.479 I/WindowManager(  711): Relayout Window{3dfba80 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity}: oldVis=4 newVis=0 focusMayChange = true
+12-18 22:59:33.482 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac4000,id:305,api:0,p:-1,c:353) setConsumerName: com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0
+12-18 22:59:33.482 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac4000,id:305,api:0,p:-1,c:353) setDefaultBufferSize: width=320 height=432
+12-18 22:59:33.487 V/WindowManager(  711): Changing focus from null to Window{3dfba80 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity} Callers=com.android.server.wm.WindowManagerService.relayoutWindow:2176 com.android.server.wm.Session.relayout:239 android.view.IWindowSession$Stub.onTransact:286 com.android.server.wm.Session.onTransact:163 
+12-18 22:59:33.487 D/WindowManager(  711): Input focus has changed to Window{3dfba80 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity}
+12-18 22:59:33.488 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.86 cannot be handled by hwcomposer
+12-18 22:59:33.504 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac4000,id:305,api:0,p:-1,c:353) setDefaultBufferSize: width=320 height=480
+12-18 22:59:33.505 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.86 cannot be handled by hwcomposer
+12-18 22:59:33.512 I/WindowManager(  711): Focus moving from null to Window{3dfba80 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity}
+12-18 22:59:33.523 I/BufferQueueProducer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac4000,id:305,api:1,p:30747,c:353) connect(P): api=1 producer=(30747:com.dotroid.ee:ee) producerControlledByApp=true
+12-18 22:59:33.523 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.74 cannot be handled by hwcomposer
+12-18 22:59:33.540 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.51 cannot be handled by hwcomposer
+12-18 22:59:33.558 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.39 cannot be handled by hwcomposer
+12-18 22:59:33.575 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.28 cannot be handled by hwcomposer
+12-18 22:59:33.592 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.16 cannot be handled by hwcomposer
+12-18 22:59:33.610 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.05 cannot be handled by hwcomposer
+12-18 22:59:33.742 I/BufferQueueProducer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xaba4a000,id:303,api:1,p:30747,c:353) disconnect(P): api 1
+12-18 22:59:33.743 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xaba4a000,id:303,api:1,p:-1,c:353) getReleasedBuffers: returning mask 0xffffffffffffffff
+12-18 22:59:33.762 I/ActivityManager(  711): Displayed com.dotroid.ee/.app.ui.PayActivity: +621ms
+12-18 22:59:33.784 D/IdleScreen(  711): activityIdleScreen: android.app.ContextImpl@85ec46d mNotifyNeeded: false idleIntent: Intent { act=com.dotroid.ee.action.UPDATES flg=0x10000000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.UpdatesActivity (has extras) }
+12-18 22:59:33.797 D/View    (30747): [Warning] assignParent to null: this = DecorView@df5a45[UpdatesActivity]
+12-18 22:59:33.801 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xaba4a000,id:303,api:1,p:-1,c:-1) disconnect(C)
+12-18 22:59:33.803 I/BufferQueue(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xaba4a000,id:303,api:1,p:-1,c:-1) ~BufferQueueCore
+12-18 22:59:33.808 D/WindowClient(30747): Remove from mViews: DecorView@df5a45[UpdatesActivity], this = android.view.WindowManagerGlobal@5c7feb6
+12-18 22:59:36.247 V/WindowManager(  711): Changing focus from Window{3dfba80 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity} to null Callers=com.android.server.wm.WindowManagerService.relayoutWindow:2176 com.android.server.wm.Session.relayout:239 android.view.ViewRootImpl.relayoutWindow:6321 android.view.ViewRootImpl.performTraversals:1977 
+12-18 22:59:36.253 I/WindowManager(  711): Focus moving from Window{3dfba80 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity} to null
+12-18 22:59:36.372 V/WindowManager(  711): Set focused app to: AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} old focus=AppWindowToken{24a39d9 token=Token{84aacdd ActivityRecord{51b8b4 u0 com.dotroid.ee/.app.ui.PayActivity t73}}} moveFocusNow=true
+12-18 22:59:36.404 I/BufferQueueProducer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac4000,id:305,api:1,p:30747,c:353) disconnect(P): api 1
+12-18 22:59:36.405 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac4000,id:305,api:1,p:-1,c:353) getReleasedBuffers: returning mask 0xffffffffffffffff
+12-18 22:59:36.409 I/SurfaceFlinger(  353): screenshot (com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0)
+12-18 22:59:36.638 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:1.00 cannot be handled by hwcomposer
+12-18 22:59:36.655 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.97 cannot be handled by hwcomposer
+12-18 22:59:36.672 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.92 cannot be handled by hwcomposer
+12-18 22:59:36.690 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.86 cannot be handled by hwcomposer
+12-18 22:59:36.707 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.77 cannot be handled by hwcomposer
+12-18 22:59:36.724 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.66 cannot be handled by hwcomposer
+12-18 22:59:36.742 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.53 cannot be handled by hwcomposer
+12-18 22:59:36.759 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.37 cannot be handled by hwcomposer
+12-18 22:59:36.777 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.19 cannot be handled by hwcomposer
+12-18 22:59:37.254 I/ActivityManager(  711): START u0 {act=com.dotroid.ee.action.PAY flg=0x10008000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.PayActivity (has extras)} from uid 10139
+12-18 22:59:37.795 V/WindowManager(  711): Set focused app to: AppWindowToken{5caa73b token=Token{81609e6 ActivityRecord{375b041 u0 com.dotroid.ee/.app.ui.PayActivity t74}}} old focus=AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} moveFocusNow=true
+12-18 22:59:37.806 I/vendor.mediatek.hardware.power@1.1-impl(  343): notifyAppState pack:com.dotroid.ee, act:com.dotroid.ee.app.ui.PayActivity, pid:30747, state:1
+12-18 22:59:38.075 D/WindowClient(30747): Add to mViews: DecorView@db57427[PayActivity], this = android.view.WindowManagerGlobal@5c7feb6
+12-18 22:59:38.083 D/ViewRootImpl[PayActivity](30747): hardware acceleration = true , fakeHwAccelerated = false, sRendererDisabled = false, forceHwAccelerated = false, sSystemRendererDisabled = false
+12-18 22:59:38.093 V/PhoneWindow(30747): DecorView setVisiblity: visibility = 0, Parent = ViewRoot{a6eb72 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity,ident = 3}, this = DecorView@db57427[PayActivity]
+12-18 22:59:38.179 I/WindowManager(  711): Relayout Window{b930d88 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity}: oldVis=4 newVis=0 focusMayChange = true
+12-18 22:59:38.193 D/SurfaceFlinger(  353): duplicate layer name: changing com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity to com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1
+12-18 22:59:38.196 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1](this:0xaba4a000,id:308,api:0,p:-1,c:353) setConsumerName: com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1
+12-18 22:59:38.196 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1](this:0xaba4a000,id:308,api:0,p:-1,c:353) setDefaultBufferSize: width=320 height=480
+12-18 22:59:38.205 V/WindowManager(  711): Changing focus from null to Window{b930d88 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity} Callers=com.android.server.wm.WindowManagerService.relayoutWindow:2176 com.android.server.wm.Session.relayout:239 android.view.IWindowSession$Stub.onTransact:286 com.android.server.wm.Session.onTransact:163 
+12-18 22:59:38.205 D/WindowManager(  711): Input focus has changed to Window{b930d88 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity}
+12-18 22:59:38.226 I/BufferQueueProducer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1](this:0xaba4a000,id:308,api:1,p:30747,c:353) connect(P): api=1 producer=(30747:com.dotroid.ee:ee) producerControlledByApp=true
+12-18 22:59:38.238 I/WindowManager(  711): Focus moving from null to Window{b930d88 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity}
+12-18 22:59:38.702 D/IdleScreen(  711): activityIdleScreen: android.app.ContextImpl@85ec46d mNotifyNeeded: false idleIntent: Intent { act=com.dotroid.ee.action.PAY flg=0x10008000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.PayActivity (has extras) }
+12-18 22:59:38.727 I/ActivityManager(  711): Displayed com.dotroid.ee/.app.ui.PayActivity: +889ms (total +2s466ms)
+12-18 22:59:38.754 D/View    (30747): [Warning] assignParent to null: this = DecorView@d988dc8[PayActivity]
+12-18 22:59:38.777 D/WindowClient(30747): Remove from mViews: DecorView@d988dc8[PayActivity], this = android.view.WindowManagerGlobal@5c7feb6
+12-18 22:59:38.777 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac4000,id:305,api:1,p:-1,c:-1) disconnect(C)
+12-18 22:59:38.778 I/BufferQueue(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac4000,id:305,api:1,p:-1,c:-1) ~BufferQueueCore
+12-18 22:59:41.333 V/WindowManager(  711): Set focused app to: AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} old focus=AppWindowToken{5caa73b token=Token{81609e6 ActivityRecord{375b041 u0 com.dotroid.ee/.app.ui.PayActivity t74}}} moveFocusNow=true
+12-18 22:59:41.344 V/WindowManager(  711): Changing focus from Window{b930d88 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity} to null Callers=com.android.server.wm.WindowManagerService.setFocusedApp:2744 com.android.server.am.ActivityManagerService.setResumedActivityUncheckLocked:3283 com.android.server.am.ActivityStack.setResumedActivityLocked:2284 com.android.server.am.ActivityStack.resumeTopActivityInnerLocked:2599 
+12-18 22:59:41.363 I/WindowManager(  711): Focus moving from Window{b930d88 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity} to null
+12-18 22:59:41.575 I/ActivityManager(  711): START u0 {act=com.dotroid.ee.action.PAY flg=0x10008000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.PayActivity (has extras)} from uid 10139
+12-18 22:59:42.129 V/WindowManager(  711): Set focused app to: AppWindowToken{cd5eb56 token=Token{21291ce ActivityRecord{b8146c9 u0 com.dotroid.ee/.app.ui.PayActivity t75}}} old focus=AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} moveFocusNow=true
+12-18 22:59:42.162 I/vendor.mediatek.hardware.power@1.1-impl(  343): notifyAppState pack:com.dotroid.ee, act:com.dotroid.ee.app.ui.PayActivity, pid:30747, state:1
+12-18 22:59:42.209 I/SurfaceFlinger(  353): screenshot (com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1)
+12-18 22:59:42.241 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.94 cannot be handled by hwcomposer
+12-18 22:59:42.258 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.89 cannot be handled by hwcomposer
+12-18 22:59:42.275 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.81 cannot be handled by hwcomposer
+12-18 22:59:42.293 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.70 cannot be handled by hwcomposer
+12-18 22:59:42.310 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.363 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.380 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.397 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.415 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.432 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.467 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.484 D/WindowClient(30747): Add to mViews: DecorView@5b01207[PayActivity], this = android.view.WindowManagerGlobal@5c7feb6
+12-18 22:59:42.484 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.501 D/ViewRootImpl[PayActivity](30747): hardware acceleration = true , fakeHwAccelerated = false, sRendererDisabled = false, forceHwAccelerated = false, sSystemRendererDisabled = false
+12-18 22:59:42.502 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.514 V/PhoneWindow(30747): DecorView setVisiblity: visibility = 0, Parent = ViewRoot{7290ad2 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity,ident = 4}, this = DecorView@5b01207[PayActivity]
+12-18 22:59:42.519 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.536 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.554 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.570 I/WindowManager(  711): Relayout Window{5558248 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity}: oldVis=4 newVis=0 focusMayChange = true
+12-18 22:59:42.572 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.582 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac6000,id:311,api:0,p:-1,c:353) setConsumerName: com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0
+12-18 22:59:42.582 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac6000,id:311,api:0,p:-1,c:353) setDefaultBufferSize: width=320 height=480
+12-18 22:59:42.585 V/WindowManager(  711): Changing focus from null to Window{5558248 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity} Callers=com.android.server.wm.WindowManagerService.relayoutWindow:2176 com.android.server.wm.Session.relayout:239 android.view.IWindowSession$Stub.onTransact:286 com.android.server.wm.Session.onTransact:163 
+12-18 22:59:42.585 D/WindowManager(  711): Input focus has changed to Window{5558248 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity}
+12-18 22:59:42.589 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.597 I/WindowManager(  711): Focus moving from null to Window{5558248 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity}
+12-18 22:59:42.605 I/BufferQueueProducer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac6000,id:311,api:1,p:30747,c:353) connect(P): api=1 producer=(30747:com.dotroid.ee:ee) producerControlledByApp=true
+12-18 22:59:42.606 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.624 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:42.667 I/BufferQueueProducer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1](this:0xaba4a000,id:308,api:1,p:30747,c:353) disconnect(P): api 1
+12-18 22:59:42.667 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1](this:0xaba4a000,id:308,api:1,p:-1,c:353) getReleasedBuffers: returning mask 0xffffffffffffffff
+12-18 22:59:42.759 D/IdleScreen(  711): activityIdleScreen: android.app.ContextImpl@85ec46d mNotifyNeeded: false idleIntent: Intent { act=com.dotroid.ee.action.PAY flg=0x10008000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.PayActivity (has extras) }
+12-18 22:59:42.762 I/ActivityManager(  711): Displayed com.dotroid.ee/.app.ui.PayActivity: +644ms
+12-18 22:59:42.938 D/View    (30747): [Warning] assignParent to null: this = DecorView@db57427[PayActivity]
+12-18 22:59:42.953 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1](this:0xaba4a000,id:308,api:1,p:-1,c:-1) disconnect(C)
+12-18 22:59:42.954 I/BufferQueue(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#1](this:0xaba4a000,id:308,api:1,p:-1,c:-1) ~BufferQueueCore
+12-18 22:59:42.959 D/WindowClient(30747): Remove from mViews: DecorView@db57427[PayActivity], this = android.view.WindowManagerGlobal@5c7feb6
+12-18 22:59:45.059 V/WindowManager(  711): Set focused app to: AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} old focus=AppWindowToken{cd5eb56 token=Token{21291ce ActivityRecord{b8146c9 u0 com.dotroid.ee/.app.ui.PayActivity t75}}} moveFocusNow=true
+12-18 22:59:45.060 V/WindowManager(  711): Changing focus from Window{5558248 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity} to null Callers=com.android.server.wm.WindowManagerService.setFocusedApp:2744 com.android.server.am.ActivityManagerService.setResumedActivityUncheckLocked:3283 com.android.server.am.ActivityStack.setResumedActivityLocked:2284 com.android.server.am.ActivityStack.resumeTopActivityInnerLocked:2599 
+12-18 22:59:45.070 I/WindowManager(  711): Focus moving from Window{5558248 u0 com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity} to null
+12-18 22:59:45.275 I/ActivityManager(  711): START u0 {act=com.dotroid.ee.action.SETTINGS flg=0x10008000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.SettingsActivity (has extras)} from uid 10139
+12-18 22:59:45.710 V/WindowManager(  711): Set focused app to: AppWindowToken{f30c045 token=Token{c920d78 ActivityRecord{2c1edb u0 com.dotroid.ee/.app.ui.SettingsActivity t76}}} old focus=AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} moveFocusNow=true
+12-18 22:59:45.718 I/vendor.mediatek.hardware.power@1.1-impl(  343): notifyAppState pack:com.dotroid.ee, act:com.dotroid.ee.app.ui.SettingsActivity, pid:30747, state:1
+12-18 22:59:45.753 I/BufferQueueProducer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac6000,id:311,api:1,p:30747,c:353) disconnect(P): api 1
+12-18 22:59:45.754 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac6000,id:311,api:1,p:-1,c:353) getReleasedBuffers: returning mask 0xffffffffffffffff
+12-18 22:59:45.766 I/SurfaceFlinger(  353): screenshot (com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0)
+12-18 22:59:45.808 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:1.00 cannot be handled by hwcomposer
+12-18 22:59:45.825 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.81 cannot be handled by hwcomposer
+12-18 22:59:45.842 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.69 cannot be handled by hwcomposer
+12-18 22:59:45.860 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:45.877 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:45.895 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:45.912 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:45.930 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:45.947 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:45.964 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:45.982 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:45.999 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:46.016 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:46.034 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:46.051 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:46.069 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:46.086 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:46.104 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:46.121 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:46.138 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:46.156 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:46.173 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0] opaque layer with plane alpha:0.60 cannot be handled by hwcomposer
+12-18 22:59:46.324 D/WindowClient(30747): Add to mViews: DecorView@5532794[SettingsActivity], this = android.view.WindowManagerGlobal@5c7feb6
+12-18 22:59:46.328 D/ViewRootImpl[SettingsActivity](30747): hardware acceleration = true , fakeHwAccelerated = false, sRendererDisabled = false, forceHwAccelerated = false, sSystemRendererDisabled = false
+12-18 22:59:46.342 V/PhoneWindow(30747): DecorView setVisiblity: visibility = 0, Parent = ViewRoot{f23d383 com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity,ident = 5}, this = DecorView@5532794[SettingsActivity]
+12-18 22:59:46.442 I/WindowManager(  711): Relayout Window{158e8ec u0 com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity}: oldVis=4 newVis=0 focusMayChange = true
+12-18 22:59:46.451 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0](this:0xabac4000,id:314,api:0,p:-1,c:353) setConsumerName: com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0
+12-18 22:59:46.451 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0](this:0xabac4000,id:314,api:0,p:-1,c:353) setDefaultBufferSize: width=320 height=480
+12-18 22:59:46.467 V/WindowManager(  711): Changing focus from null to Window{158e8ec u0 com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity} Callers=com.android.server.wm.WindowManagerService.relayoutWindow:2176 com.android.server.wm.Session.relayout:239 android.view.IWindowSession$Stub.onTransact:286 com.android.server.wm.Session.onTransact:163 
+12-18 22:59:46.469 D/WindowManager(  711): Input focus has changed to Window{158e8ec u0 com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity}
+12-18 22:59:46.478 I/WindowManager(  711): Focus moving from null to Window{158e8ec u0 com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity}
+12-18 22:59:46.484 I/BufferQueueProducer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0](this:0xabac4000,id:314,api:1,p:30747,c:353) connect(P): api=1 producer=(30747:com.dotroid.ee:ee) producerControlledByApp=true
+12-18 22:59:46.627 I/ActivityManager(  711): Displayed com.dotroid.ee/.app.ui.SettingsActivity: +1s150ms
+12-18 22:59:46.701 D/IdleScreen(  711): activityIdleScreen: android.app.ContextImpl@85ec46d mNotifyNeeded: false idleIntent: Intent { act=com.dotroid.ee.action.PAY flg=0x10008000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.PayActivity (has extras) }
+12-18 22:59:46.709 D/View    (30747): [Warning] assignParent to null: this = DecorView@5b01207[PayActivity]
+12-18 22:59:46.727 D/WindowClient(30747): Remove from mViews: DecorView@5b01207[PayActivity], this = android.view.WindowManagerGlobal@5c7feb6
+12-18 22:59:46.729 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac6000,id:311,api:1,p:-1,c:-1) disconnect(C)
+12-18 22:59:46.729 I/BufferQueue(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.PayActivity#0](this:0xabac6000,id:311,api:1,p:-1,c:-1) ~BufferQueueCore
+12-18 22:59:47.396 V/WindowManager(  711): Changing focus from Window{158e8ec u0 com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity} to null Callers=com.android.server.wm.WindowManagerService.relayoutWindow:2176 com.android.server.wm.Session.relayout:239 android.view.ViewRootImpl.relayoutWindow:6321 android.view.ViewRootImpl.performTraversals:1977 
+12-18 22:59:47.403 I/WindowManager(  711): Focus moving from Window{158e8ec u0 com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity} to null
+12-18 22:59:47.525 V/WindowManager(  711): Set focused app to: AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} old focus=AppWindowToken{f30c045 token=Token{c920d78 ActivityRecord{2c1edb u0 com.dotroid.ee/.app.ui.SettingsActivity t76}}} moveFocusNow=true
+12-18 22:59:47.553 I/BufferQueueProducer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0](this:0xabac4000,id:314,api:1,p:30747,c:353) disconnect(P): api 1
+12-18 22:59:47.554 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0](this:0xabac4000,id:314,api:1,p:-1,c:353) getReleasedBuffers: returning mask 0xffffffffffffffff
+12-18 22:59:47.558 I/SurfaceFlinger(  353): screenshot (com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0)
+12-18 22:59:47.792 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0] opaque layer with plane alpha:1.00 cannot be handled by hwcomposer
+12-18 22:59:47.809 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0] opaque layer with plane alpha:0.97 cannot be handled by hwcomposer
+12-18 22:59:47.826 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0] opaque layer with plane alpha:0.93 cannot be handled by hwcomposer
+12-18 22:59:47.843 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0] opaque layer with plane alpha:0.86 cannot be handled by hwcomposer
+12-18 22:59:47.861 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0] opaque layer with plane alpha:0.77 cannot be handled by hwcomposer
+12-18 22:59:47.878 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0] opaque layer with plane alpha:0.66 cannot be handled by hwcomposer
+12-18 22:59:47.896 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0] opaque layer with plane alpha:0.53 cannot be handled by hwcomposer
+12-18 22:59:47.913 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0] opaque layer with plane alpha:0.38 cannot be handled by hwcomposer
+12-18 22:59:47.930 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0] opaque layer with plane alpha:0.19 cannot be handled by hwcomposer
+12-18 22:59:48.413 I/ActivityManager(  711): START u0 {act=com.dotroid.ee.action.SETTINGS flg=0x10008000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.SettingsActivity (has extras)} from uid 10139
+12-18 22:59:48.934 V/WindowManager(  711): Set focused app to: AppWindowToken{fd0ed80 token=Token{e22306f ActivityRecord{4a1a74e u0 com.dotroid.ee/.app.ui.SettingsActivity t77}}} old focus=AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} moveFocusNow=true
+12-18 22:59:48.937 I/vendor.mediatek.hardware.power@1.1-impl(  343): notifyAppState pack:com.dotroid.ee, act:com.dotroid.ee.app.ui.SettingsActivity, pid:30747, state:1
+12-18 22:59:49.227 V/WindowManager(  711): Set focused app to: AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} old focus=AppWindowToken{fd0ed80 token=Token{e22306f ActivityRecord{4a1a74e u0 com.dotroid.ee/.app.ui.SettingsActivity t77}}} moveFocusNow=true
+12-18 22:59:51.198 I/WindowManager(  711): Failed to capture screenshot of Token{e22306f ActivityRecord{4a1a74e u0 com.dotroid.ee/.app.ui.SettingsActivity t77 f}} appWin=Window{c1324bd u0 Splash Screen com.dotroid.ee EXITING} drawState=4
+12-18 22:59:52.326 D/IdleScreen(  711): activityIdleScreen: android.app.ContextImpl@85ec46d mNotifyNeeded: false idleIntent: Intent { act=com.dotroid.ee.action.SETTINGS flg=0x10008000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.SettingsActivity (has extras) }
+12-18 22:59:52.387 D/View    (30747): [Warning] assignParent to null: this = DecorView@5532794[SettingsActivity]
+12-18 22:59:52.399 D/WindowClient(30747): Remove from mViews: DecorView@5532794[SettingsActivity], this = android.view.WindowManagerGlobal@5c7feb6
+12-18 22:59:52.402 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0](this:0xabac4000,id:314,api:1,p:-1,c:-1) disconnect(C)
+12-18 22:59:52.402 I/BufferQueue(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.SettingsActivity#0](this:0xabac4000,id:314,api:1,p:-1,c:-1) ~BufferQueueCore
+12-18 22:59:52.691 I/ActivityManager(  711): START u0 {act=com.dotroid.ee.action.UPDATES flg=0x10008000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.UpdatesActivity (has extras)} from uid 10139
+12-18 22:59:52.783 V/WindowManager(  711): Set focused app to: AppWindowToken{ca8500d token=Token{14cde5b ActivityRecord{9abe96a u0 com.dotroid.ee/.app.ui.UpdatesActivity t78}}} old focus=AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} moveFocusNow=true
+12-18 22:59:52.785 I/vendor.mediatek.hardware.power@1.1-impl(  343): notifyAppState pack:com.dotroid.ee, act:com.dotroid.ee.app.ui.UpdatesActivity, pid:30747, state:1
+12-18 22:59:53.159 D/WindowClient(30747): Add to mViews: DecorView@37e5589[UpdatesActivity], this = android.view.WindowManagerGlobal@5c7feb6
+12-18 22:59:53.164 D/ViewRootImpl[UpdatesActivity](30747): hardware acceleration = true , fakeHwAccelerated = false, sRendererDisabled = false, forceHwAccelerated = false, sSystemRendererDisabled = false
+12-18 22:59:53.174 V/PhoneWindow(30747): DecorView setVisiblity: visibility = 0, Parent = ViewRoot{a0c3dbc com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity,ident = 6}, this = DecorView@37e5589[UpdatesActivity]
+12-18 22:59:53.310 I/WindowManager(  711): Relayout Window{73add79 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity}: oldVis=4 newVis=0 focusMayChange = true
+12-18 22:59:53.320 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabac4000,id:319,api:0,p:-1,c:353) setConsumerName: com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0
+12-18 22:59:53.320 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabac4000,id:319,api:0,p:-1,c:353) setDefaultBufferSize: width=320 height=480
+12-18 22:59:53.326 V/WindowManager(  711): Changing focus from null to Window{73add79 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity} Callers=com.android.server.wm.WindowManagerService.relayoutWindow:2176 com.android.server.wm.Session.relayout:239 android.view.IWindowSession$Stub.onTransact:286 com.android.server.wm.Session.onTransact:163 
+12-18 22:59:53.333 D/WindowManager(  711): Input focus has changed to Window{73add79 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity}
+12-18 22:59:53.348 I/WindowManager(  711): Focus moving from null to Window{73add79 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity}
+12-18 22:59:53.358 I/BufferQueueProducer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabac4000,id:319,api:1,p:30747,c:353) connect(P): api=1 producer=(30747:com.dotroid.ee:ee) producerControlledByApp=true
+12-18 22:59:53.506 D/IdleScreen(  711): activityIdleScreen: android.app.ContextImpl@85ec46d mNotifyNeeded: false idleIntent: Intent { act=com.dotroid.ee.action.UPDATES flg=0x10008000 pkg=com.dotroid.ee cmp=com.dotroid.ee/.app.ui.UpdatesActivity (has extras) }
+12-18 22:59:53.511 I/ActivityManager(  711): Displayed com.dotroid.ee/.app.ui.UpdatesActivity: +754ms (total +6s134ms)
+12-18 22:59:56.007 V/WindowManager(  711): Set focused app to: AppWindowToken{1987f0b token=Token{3c3191b ActivityRecord{eff572a u0 com.iips.quickmic.lab/.LabActivity t31}}} old focus=AppWindowToken{ca8500d token=Token{14cde5b ActivityRecord{9abe96a u0 com.dotroid.ee/.app.ui.UpdatesActivity t78}}} moveFocusNow=true
+12-18 22:59:56.014 V/WindowManager(  711): Changing focus from Window{73add79 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity} to null Callers=com.android.server.wm.WindowManagerService.setFocusedApp:2744 com.android.server.am.ActivityManagerService.setResumedActivityUncheckLocked:3283 com.android.server.am.ActivityStack.setResumedActivityLocked:2284 com.android.server.am.ActivityStack.resumeTopActivityInnerLocked:2599 
+12-18 22:59:56.023 I/WindowManager(  711): Focus moving from Window{73add79 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity} to null
+12-18 22:59:56.417 I/BufferQueueProducer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabac4000,id:319,api:1,p:30747,c:353) disconnect(P): api 1
+12-18 22:59:56.418 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabac4000,id:319,api:1,p:-1,c:353) getReleasedBuffers: returning mask 0xffffffffffffffff
+12-18 22:59:56.426 I/SurfaceFlinger(  353): screenshot (com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0)
+12-18 22:59:56.684 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:1.00 cannot be handled by hwcomposer
+12-18 22:59:56.700 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.97 cannot be handled by hwcomposer
+12-18 22:59:56.718 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.93 cannot be handled by hwcomposer
+12-18 22:59:56.735 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.86 cannot be handled by hwcomposer
+12-18 22:59:56.754 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.77 cannot be handled by hwcomposer
+12-18 22:59:56.770 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.66 cannot be handled by hwcomposer
+12-18 22:59:56.788 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.53 cannot be handled by hwcomposer
+12-18 22:59:56.805 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.38 cannot be handled by hwcomposer
+12-18 22:59:56.822 W/Layer   (  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0] opaque layer with plane alpha:0.19 cannot be handled by hwcomposer
+12-18 22:59:57.249 W/InputDispatcher(  711): channel '73add79 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity (server)' ~ Consumer closed input channel or an error occurred.  events=0x9
+12-18 22:59:57.249 E/InputDispatcher(  711): channel '73add79 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity (server)' ~ Channel is unrecoverably broken and will be disposed!
+12-18 22:59:57.252 I/WindowManager(  711): WIN DEATH: Window{73add79 u0 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity}
+12-18 22:59:57.252 W/InputDispatcher(  711): Attempted to unregister already unregistered input channel '73add79 com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity (server)'
+12-18 22:59:57.274 D/SurfaceFlinger(  353):     remove: com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0
+12-18 22:59:57.274 I/BufferQueueConsumer(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabac4000,id:319,api:1,p:-1,c:-1) disconnect(C)
+12-18 22:59:57.275 I/BufferQueue(  353): [com.dotroid.ee/com.dotroid.ee.app.ui.UpdatesActivity#0](this:0xabac4000,id:319,api:1,p:-1,c:-1) ~BufferQueueCore
+12-18 22:59:57.296 I/TopwiseBindSvc(30773): EE unbound from TopwiseAdapterBindService; cleaning active HAL sessions
+12-18 22:59:57.314 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:57.315 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:57.317 I/TopwiseIccReader(30773): cancel requested
+12-18 22:59:57.319 I/TopwiseRfCardReader(30773): RF cancel
+12-18 22:59:57.320 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:57.322 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:57.323 I/TopwiseDeviceSvc(30773): CloudPOS resources released
+12-18 22:59:57.325 I/TopwiseAdapterSession(30773): session stopped
+12-18 22:59:57.331 I/TopwiseIccReader(30773): cancel requested
+12-18 22:59:57.332 I/TopwiseRfCardReader(30773): RF cancel
+12-18 22:59:57.334 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:57.335 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:57.337 I/TopwiseDeviceSvc(30773): CloudPOS resources released
+12-18 22:59:57.338 I/TopwiseAdapterSession(30773): session stopped
+12-18 22:59:57.345 I/TopwiseHalEngine(30773): TopwiseAdapterHalEngine stopped reason=service_on_destroy

@@ -1,0 +1,21 @@
+# t01_threePlaneBinder package=com.dotroid.ee.integrationlab 2026-12-18T16:09:55.9634249+01:00
+## instrumentation
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+## EE_R2
+12-18 16:09:54.298 I/EE_R2   (12267): connect state=CONNECTED entry=true payment=true config=true auth=CERTIFICATE_MATCH trusted=true
+12-18 16:09:54.339 I/EE_R2   (12267): IPaymentService.getServiceInfo category=PASS code=OK msg=protocol=1001 package=com.dotroid.ee version=0.5.1-e32-lab
+12-18 16:09:54.350 I/EE_R2   (12267): IPaymentService.getProtocolVersion category=PASS code=OK msg=1001
+12-18 16:09:54.360 I/EE_R2   (12267): IPaymentService.negotiateProtocol category=PASS code=OK msg=success=true selected=1001
+12-18 16:09:54.383 I/EE_R2   (12267): IPaymentService.getCapabilities category=PASS code=OK msg=paymentsDisabled=true productionQualified=false processors=1
+12-18 16:09:54.403 I/EE_R2   (12267): IEEManager.getServiceInfo category=PASS code=OK msg=instance=ee-inst-1b0cda0d-c13 protocol=1
+12-18 16:09:54.412 I/EE_R2   (12267): IEEManager.getSupportedIpcCapabilities category=PASS code=OK msg=count=5
+12-18 16:09:54.440 I/EE_R2   (12267): IEEManager.getServiceHealth category=PASS code=OK msg=success=true status=EeHealthDto(schemaVersion=1, serviceState=READY, serviceInstanceId=ee-inst-1b0cda0d-c13, adapterDiscoveryStatus=DISCOVERING, adapterConnectionStatus=DISCONNECTED, uptimeMs=189, activeSessionCount=0, unresolvedUnknownOutcomeCount=0, lastRecoveryReason=clean_start, protocolVersion=1, journalHealthy=true)
+## App B / adapter
+12-18 16:09:54.276 I/EeHostService(27357): onBind handing out manager binder; AIDL re-auth required
+12-18 16:09:54.384 I/TopwiseDeviceSvc(27384): CloudPOS connected
+12-18 16:09:54.415 I/TopwiseAdapterSession(27384): start bind success=true state=CONNECTED err=null
+12-18 16:09:54.435 E/AdapterConnector(27357): HAL_HANDSHAKE pkg=com.dotroid.ee.adapter.topwise id=topwise-mp45p-lab model=MP45P fw=2.1.69 initOk=true initCode=0 initMsg=adapter initialized (MP45P) cloudPos=true healthState=AVAILABLE isAvailable=true
+12-18 16:09:54.471 E/AdapterConnector(27357): REGISTER_RESULT id=topwise-mp45p-lab state=AVAILABLE reason=registered_and_available eligibleMetaCount=1 availableMetaCount=1
+12-18 16:09:54.490 I/TopwiseDeviceSvc(27384): CloudPOS resources released
+12-18 16:09:54.491 I/TopwiseAdapterSession(27384): session stopped

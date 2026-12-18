@@ -1,0 +1,22 @@
+# t03_syntheticPurchaseLifecycle package=com.dotroid.ee.integrationlab 2026-12-18T16:10:10.0948706+01:00
+## instrumentation
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+## EE_R2
+12-18 16:10:06.660 I/EE_R2   (12343): submit requestId=r2-b5e0b4af-3b61-4d8b-a55b-2659df490842 category=PASS code=ACCEPTED msg=resultCode=ACCEPTED status=ACCEPTED launchRequired=true
+12-18 16:10:08.252 I/EE_R2   (12343): terminal status=APPROVED events=0 sequence=[]
+12-18 16:10:08.252 I/EE_R2   (12343): R2_REQUEST_ID=r2-b5e0b4af-3b61-4d8b-a55b-2659df490842
+12-18 16:10:08.347 I/EE_R2   (12343): duplicate msg=resultCode=DUPLICATE status=APPROVED launchRequired=false
+12-18 16:10:08.419 I/EE_R2   (12343): conflicting-duplicate msg=resultCode=CONFLICT status=APPROVED launchRequired=false error=idempotency_conflict code=CONFLICT
+12-18 16:10:08.452 I/EE_R2   (12343): replay from 0 msg=events=3 hasMore=false next=3
+12-18 16:10:08.506 I/EE_R2   (12343): IPaymentService.replayEvents category=PASS code=OK msg=events=0
+12-18 16:10:08.508 I/EE_R2   (12343): replay past end msg=events=0
+12-18 16:10:08.573 I/EE_R2   (12343): cancel-after-terminal category=PASS code=OK msg=cancel success=true
+## App B / adapter
+12-18 16:10:06.452 I/EeHostService(27357): onBind handing out manager binder; AIDL re-auth required
+12-18 16:10:06.567 I/TopwiseDeviceSvc(27384): CloudPOS connected
+12-18 16:10:06.600 I/TopwiseAdapterSession(27384): start bind success=true state=CONNECTED err=null
+12-18 16:10:06.613 E/AdapterConnector(27357): HAL_HANDSHAKE pkg=com.dotroid.ee.adapter.topwise id=topwise-mp45p-lab model=MP45P fw=2.1.69 initOk=true initCode=0 initMsg=adapter initialized (MP45P) cloudPos=true healthState=AVAILABLE isAvailable=true
+12-18 16:10:06.648 E/AdapterConnector(27357): REGISTER_RESULT id=topwise-mp45p-lab state=AVAILABLE reason=registered_and_available eligibleMetaCount=1 availableMetaCount=1
+12-18 16:10:08.645 I/TopwiseDeviceSvc(27384): CloudPOS resources released
+12-18 16:10:08.646 I/TopwiseAdapterSession(27384): session stopped

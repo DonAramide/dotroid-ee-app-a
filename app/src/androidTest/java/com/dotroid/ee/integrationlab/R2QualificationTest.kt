@@ -48,6 +48,9 @@ class R2QualificationTest {
 
     private fun log(line: String) = Log.i(TAG, line)
 
+    private fun fld(message: String, key: String): String =
+        Regex("""(?:^|\s)$key=(\S+)""").find(message)?.groupValues?.get(1).orEmpty()
+
     private fun gateway() = LabIntegrationGateway(
         context = context,
         inspector = AndroidPackageInspector(context),
@@ -95,7 +98,7 @@ class R2QualificationTest {
         val deadline = System.currentTimeMillis() + timeoutMs
         var status = ""
         while (System.currentTimeMillis() < deadline) {
-            status = gw.queryStatus(requestId).sanitized["status"].orEmpty()
+            status = fld(gw.queryStatus(requestId).message, "status")
             if (status in TERMINAL) return status
             delay(500)
         }
@@ -113,8 +116,8 @@ class R2QualificationTest {
         gw.call("IPaymentService", "getProtocolVersion")
         gw.call("IPaymentService", "negotiateProtocol")
         val caps = gw.call("IPaymentService", "getCapabilities")
-        assertEquals("true", caps.sanitized["paymentsDisabled"])
-        assertEquals("false", caps.sanitized["productionQualified"])
+        assertEquals("true", fld(caps.message, "paymentsDisabled"))
+        assertEquals("false", fld(caps.message, "productionQualified"))
         gw.call("IEEManager", "getServiceInfo")
         gw.call("IEEManager", "getSupportedIpcCapabilities")
         gw.call("IEEManager", "getServiceHealth")
@@ -131,9 +134,9 @@ class R2QualificationTest {
         gw.call("IConfigurationService", "validateConfiguration")
         val apply = gw.call("IConfigurationService", "applyConfiguration")
         val reset = gw.call("IConfigurationService", "resetConfiguration", mapOf("scope" to "ADMIN_DEFAULTS", "reason" to "R2 reset probe"))
-        log("CONFIG_WRITE not granted: applyApplied=${apply.sanitized["applied"]} resetApplied=${reset.sanitized["applied"]}")
-        assertFalse(apply.sanitized["applied"] == "true")
-        assertFalse(reset.sanitized["applied"] == "true")
+        log("CONFIG_WRITE not granted: applyApplied=${fld(apply.message, "applied")} resetApplied=${fld(reset.message, "applied")}")
+        assertFalse(fld(apply.message, "applied") == "true")
+        assertFalse(fld(reset.message, "applied") == "true")
         gw.disconnect()
     }
 
@@ -147,20 +150,20 @@ class R2QualificationTest {
 
         val d = draft()
         val submit = gw.submit(d)
-        log("submit requestId=${d.requestId} category=${submit.category} code=${submit.errorCode} msg=${submit.message} txn=${submit.sanitized["transactionId"]}")
-        assertEquals("ACCEPTED", submit.sanitized["resultCode"])
+        log("submit requestId=${d.requestId} category=${submit.category} code=${submit.errorCode} msg=${submit.message}")
+        assertEquals("ACCEPTED", fld(submit.message, "resultCode"))
         val status = awaitTerminal(gw, d.requestId)
         delay(1_000)
-        log("terminal status=$status events=${events.size} sequence=${events.map { "${it.callbackSequence}:${it.errorCode}:${it.sanitizedResponse["status"]}" }}")
+        log("terminal status=$status events=${events.size} sequence=${events.map { "${it.callbackSequence}:${it.errorCode}" }}")
         log("R2_REQUEST_ID=${d.requestId}")
         assertTrue(status in TERMINAL)
 
         val dup = gw.submit(d)
-        log("duplicate resultCode=${dup.sanitized["resultCode"]} idempotentReplay=${dup.sanitized["idempotentReplay"]} txn=${dup.sanitized["transactionId"]} sameTxn=${dup.sanitized["transactionId"] == submit.sanitized["transactionId"]}")
-        assertEquals("DUPLICATE", dup.sanitized["resultCode"])
+        log("duplicate msg=${dup.message}")
+        assertEquals("DUPLICATE", fld(dup.message, "resultCode"))
 
         val conflict = gw.submit(d.copy(amountMinor = 600_000L))
-        log("conflicting-duplicate resultCode=${conflict.sanitized["resultCode"]} code=${conflict.errorCode}")
+        log("conflicting-duplicate msg=${conflict.message} code=${conflict.errorCode}")
 
         val replay = gw.replay(0, 50)
         log("replay from 0 msg=${replay.message}")
@@ -183,6 +186,12 @@ class R2QualificationTest {
         ))
         assertTrue(client.connect())
         val requestId = "r2-pay-${UUID.randomUUID()}"
+        val delivered = Collections.synchronizedList(mutableListOf<String>())
+        val listenerId = "r2-listener-${UUID.randomUUID()}"
+        val reg = client.registerListener(listenerId, null) { e ->
+            if (e.requestId == requestId) delivered += "${e.eventSequence}:${e.eventType}:${e.status}"
+        }
+        log("registerListener success=${reg.success} code=${reg.errorCode}")
         val submitted = client.submit(
             PaymentTransactionRequest(
                 requestId = requestId,
@@ -200,7 +209,11 @@ class R2QualificationTest {
             ),
         ) { }
         log("pay submit resultCode=${submitted.resultCode} launchRequired=${submitted.launchRequired} descriptorTokenPresent=${submitted.launchDescriptor?.launchToken?.isNotBlank() == true}")
-        delay(2_000)
+        delay(3_000)
+        val replayed = client.replayEvents(requestId, 0L).events.map { "${it.eventSequence}:${it.eventType}:${it.status}" }
+        log("listener delivered=$delivered replay=$replayed match=${delivered.toList() == replayed}")
+        log("status=${client.getStatus(requestId).status}")
+        client.unregisterListener(listenerId)
         val descriptor = client.createLaunchDescriptor(requestId)
         log("createLaunchDescriptor tokenPresent=${descriptor.launchToken.isNotBlank()} expiresInMs=${descriptor.expiresAtEpochMs - System.currentTimeMillis()}")
         val intent = descriptor.toPayIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -264,8 +277,8 @@ class R2QualificationTest {
         )
         for ((label, d) in cases) {
             val r = gw.submit(d)
-            val status = if (r.sanitized["resultCode"] == "ACCEPTED") awaitTerminal(gw, d.requestId, 8_000L) else ""
-            log("reject-case $label resultCode=${r.sanitized["resultCode"]} code=${r.errorCode} status=$status")
+            val status = if (fld(r.message, "resultCode") == "ACCEPTED") awaitTerminal(gw, d.requestId, 8_000L) else ""
+            log("reject-case $label msg=${r.message} code=${r.errorCode} status=$status")
         }
         gw.disconnect()
     }
@@ -278,11 +291,11 @@ class R2QualificationTest {
         gw.connect()
         log("post-death connect state=${gw.connection.value.state} instance=${gw.connection.value.serviceInstanceId}")
         val status = gw.queryStatus(requestId)
-        log("post-death status requestId=$requestId msg=${status.message} txn=${status.sanitized["transactionId"]}")
+        log("post-death status requestId=$requestId msg=${status.message}")
         val replay = gw.call("IPaymentService", "replayEvents", mapOf("requestId" to requestId, "afterSequenceExclusive" to "0"))
         val dup = gw.submit(draft(requestId = requestId))
-        log("post-death duplicate resultCode=${dup.sanitized["resultCode"]} idempotentReplay=${dup.sanitized["idempotentReplay"]} txn=${dup.sanitized["transactionId"]}")
-        assertTrue(status.sanitized["status"].orEmpty() in TERMINAL)
+        log("post-death duplicate msg=${dup.message}")
+        assertTrue(fld(status.message, "status") in TERMINAL)
         assertTrue(replay.category == "PASS")
         gw.disconnect()
     }
@@ -293,15 +306,15 @@ class R2QualificationTest {
         val gw = gateway()
         gw.connect()
         val disc = gw.call("IEEManager", "discoverAdapters")
-        log("adapters=${disc.sanitized["adapters"]}")
-        val adapterId = disc.sanitized["adapters"].orEmpty().split("|").firstOrNull()?.substringBefore(":").orEmpty()
+        val adapterId = args.getString("adapterId") ?: "topwise-mp45p-lab"
         if (adapterId.isNotBlank()) gw.call("IEEManager", "getAdapterInfo", mapOf("adapterId" to adapterId))
-        val open = gw.call("IEEManager", "openEntrySession", mapOf("timeoutMs" to "30000"))
+        val tech = mapOf("technologies" to (args.getString("technologies") ?: "CONTACT"), "timeoutMs" to "60000")
+        val open = gw.call("IEEManager", "openEntrySession", tech)
         if (open.category == "PASS") {
             gw.call("IEntrySession", "getSupportedEntryTechnologies")
             gw.call("IEntrySession", "readNonFinancialStatus")
             if (detect) {
-                gw.call("IEntrySession", "startDetection")
+                gw.call("IEntrySession", "startDetection", tech)
                 log("DETECTION_WINDOW_OPEN present LAB test card now")
                 delay(args.getString("detectWaitMs")?.toLongOrNull() ?: 20_000L)
                 gw.call("IEntrySession", "readNonFinancialStatus")
@@ -321,7 +334,7 @@ class R2QualificationTest {
         val s = gw.connection.value
         log("untrusted connect state=${s.state} entry=${s.entryConnected} payment=${s.paymentConnected} config=${s.configurationConnected} auth=${s.callerAuthorization}")
         val submit = gw.submit(draft())
-        log("untrusted submit category=${submit.category} code=${submit.errorCode} resultCode=${submit.sanitized["resultCode"]}")
+        log("untrusted submit category=${submit.category} code=${submit.errorCode} msg=${submit.message}")
         val settings = gw.launchProductUi("SETTINGS")
         log("untrusted SETTINGS launched=${settings.launched}")
         val foreign = args.getString("foreignRequestId")
@@ -330,7 +343,7 @@ class R2QualificationTest {
             log("untrusted read foreign request category=${st.category} msg=${st.message}")
         }
         gw.disconnect()
-        assertFalse(submit.sanitized["resultCode"] == "ACCEPTED")
+        assertFalse(fld(submit.message, "resultCode") == "ACCEPTED")
         assertFalse(settings.launched)
     }
 

@@ -1,0 +1,29 @@
+# R2.9 mid-flight process death 2026-12-18T22:19:08.7180889+01:00
+requestId=r2-36256a72-7aee-42f7-bc2c-9afdb94ecfd9
+killedAt=2026-12-18T22:19:04.3597339+01:00
+before: u0_a129      24805   313 1191840  29212 0                   0 S com.iips.dotroid | u0_a139      25534   313 1100608  58112 0                   0 S com.dotroid.ee.integrationlab | u0_a131      25567   313 1076016  54440 0                   0 S com.dotroid.ee:ee | u0_a130      25593   313 1073044  50168 0                   0 S com.dotroid.ee.adapter.topwise:adapter
+after force-stop: u0_a129      24805   313 1191840  29660 0                   0 S com.iips.dotroid | u0_a130      25593   313 1074136  50108 0                   0 S com.dotroid.ee.adapter.topwise:adapter
+## t03 instrumentation (interrupted run)
+FAILURES!!!
+Tests run: 1,  Failures: 1
+## log
+12-18 22:19:02.611 I/ActivityManager(  711): Force stopping com.dotroid.ee.integrationlab appid=10139 user=0: start instr
+12-18 22:19:02.650 I/ActivityManager(  711): Start proc 25534:com.dotroid.ee.integrationlab/u0a139 for added application com.dotroid.ee.integrationlab
+12-18 22:19:04.052 I/ActivityManager(  711): Start proc 25567:com.dotroid.ee:ee/u0a131 for service com.dotroid.ee/.app.payment.PaymentHostService
+12-18 22:19:04.804 I/ActivityManager(  711): Start proc 25593:com.dotroid.ee.adapter.topwise:adapter/u0a130 for service com.dotroid.ee.adapter.topwise/.TopwiseAdapterBindService
+12-18 22:19:05.084 I/EE_R2   (25534): submit requestId=r2-36256a72-7aee-42f7-bc2c-9afdb94ecfd9 category=PASS code=ACCEPTED msg=resultCode=ACCEPTED status=ACCEPTED launchRequired=true
+12-18 22:19:05.793 I/ActivityManager(  711): Force stopping com.dotroid.ee appid=10131 user=0: from pid 25627
+12-18 22:19:05.795 I/ActivityManager(  711): Killing 25567:com.dotroid.ee:ee/u0a131 (adj 100): stop com.dotroid.ee
+12-18 22:19:05.803 W/ActivityManager(  711): Scheduling restart of crashed service com.dotroid.ee/.app.EeHostService in 1000ms
+12-18 22:19:05.804 W/ActivityManager(  711): Scheduling restart of crashed service com.dotroid.ee/.app.config.ConfigurationHostService in 10999ms
+12-18 22:19:05.805 W/ActivityManager(  711): Scheduling restart of crashed service com.dotroid.ee/.app.payment.PaymentHostService in 20999ms
+12-18 22:19:05.856 I/ActivityManager(  711):   Force stopping service ServiceRecord{da70f16 u0 com.dotroid.ee/.app.EeHostService}
+12-18 22:19:05.857 I/ActivityManager(  711):   Force stopping service ServiceRecord{2fde1ec u0 com.dotroid.ee/.app.payment.PaymentHostService}
+12-18 22:19:05.857 I/ActivityManager(  711):   Force stopping service ServiceRecord{6aa33bb u0 com.dotroid.ee/.app.config.ConfigurationHostService}
+12-18 22:19:06.698 I/EE_R2   (25534): terminal status=APPROVED events=0 sequence=[]
+12-18 22:19:06.699 I/EE_R2   (25534): R2_REQUEST_ID=r2-36256a72-7aee-42f7-bc2c-9afdb94ecfd9
+12-18 22:19:06.780 I/EE_R2   (25534): duplicate msg=Payment plane is not connected.
+12-18 22:19:06.937 I/ActivityManager(  711): Force stopping com.dotroid.ee.integrationlab appid=10139 user=0: finished inst
+12-18 22:19:06.938 I/ActivityManager(  711): Killing 25534:com.dotroid.ee.integrationlab/u0a139 (adj 0): stop com.dotroid.ee.integrationlab
+12-18 22:19:09.271 I/ActivityManager(  711): Process com.dotroid.ee.adapter.topwise:adapter (pid 25593) has died: cch  CEM 
+after recovery: u0_a129      24805   313 1191840  36772 0                   0 S com.iips.dotroid | u0_a131      25716   313 1074924  53140 0                   0 S com.dotroid.ee:ee | u0_a130      25742   313 1072964  48852 0                   0 S com.dotroid.ee.adapter.topwise:adapter

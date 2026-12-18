@@ -1,0 +1,29 @@
+# t08_untrustedCallerRejected package=com.dotroid.ee.integrationlab.untrusted 2026-12-18T22:20:05.9916027+01:00
+## instrumentation
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+## EE_R2
+12-18 22:20:03.302 I/EE_R2   (26078): role=UNTRUSTED package=com.dotroid.ee.integrationlab.untrusted
+12-18 22:20:04.221 I/EE_R2   (26078): untrusted connect state=UNAUTHORIZED entry=false payment=true config=true auth=ENTRY_AUTH_REJECTED
+12-18 22:20:04.272 I/EE_R2   (26078): untrusted submit category=FAIL code=UNAUTHORIZED msg=resultCode=REJECTED status=FAILED launchRequired=false error=caller_not_matched
+12-18 22:20:04.290 I/EE_R2   (26078): untrusted SETTINGS launched=false
+12-18 22:20:04.308 I/EE_R2   (26078): untrusted read foreign request category=PASS msg=status= terminal=NOT_SUBMITTED
+## App B / adapter
+12-18 22:20:03.400 I/ActivityManager(  711): Start proc 26111:com.dotroid.ee:ee/u0a131 for service com.dotroid.ee/.app.payment.PaymentHostService
+12-18 22:20:04.198 I/EeHostService(26111): onBind handing out manager binder; AIDL re-auth required
+12-18 22:20:04.250 W/PaymentHostService(26111): caller_rejected:untrusted_package_forbidden
+12-18 22:20:04.277 W/PaymentHostService(26111): caller_rejected:untrusted_package_forbidden
+12-18 22:20:04.296 W/PaymentHostService(26111): caller_rejected:untrusted_package_forbidden
+12-18 22:20:04.614 I/TopwiseBindSvc(26138): TopwiseAdapterBindService started in :adapter pid=26138 uid=10130 instance=tw-inst-d9e06d48-8ea
+12-18 22:20:04.617 I/TopwiseBindSvc(26138): Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 22:20:04.620 I/TopwiseBindSvc(26138): EE unbound from TopwiseAdapterBindService; cleaning active HAL sessions
+12-18 22:20:04.624 I/TopwiseIccReader(26138): icc resources released
+12-18 22:20:04.627 I/TopwiseIccReader(26138): cancel requested
+12-18 22:20:04.631 I/TopwiseIccReader(26138): icc resources released
+12-18 22:20:04.633 I/TopwiseDeviceSvc(26138): CloudPOS resources released
+12-18 22:20:04.634 I/TopwiseAdapterSession(26138): session stopped
+12-18 22:20:04.637 I/TopwiseIccReader(26138): cancel requested
+12-18 22:20:04.641 I/TopwiseIccReader(26138): icc resources released
+12-18 22:20:04.642 I/TopwiseDeviceSvc(26138): CloudPOS resources released
+12-18 22:20:04.644 I/TopwiseAdapterSession(26138): session stopped
+12-18 22:20:04.646 I/TopwiseHalEngine(26138): TopwiseAdapterHalEngine stopped reason=service_on_destroy

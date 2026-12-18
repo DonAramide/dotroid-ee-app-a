@@ -1,0 +1,20 @@
+# t05_scopeAndSafetyRejections package=com.dotroid.ee.integrationlab 2026-12-18T16:13:18.2759542+01:00
+## instrumentation
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+## EE_R2
+12-18 16:13:16.540 I/EE_R2   (12789): reject-case foreign-merchant msg=resultCode=REJECTED status=FAILED launchRequired=false error=payments_disabled APP_B_EXTERNAL_LAB_EXECUTION_REQUIRED code=PAYMENTS_DISABLED status=
+12-18 16:13:16.581 I/EE_R2   (12789): reject-case foreign-terminal msg=resultCode=REJECTED status=FAILED launchRequired=false error=payments_disabled APP_B_EXTERNAL_LAB_EXECUTION_REQUIRED code=PAYMENTS_DISABLED status=
+12-18 16:13:16.621 I/EE_R2   (12789): reject-case live-processor msg=resultCode=REJECTED status=FAILED launchRequired=false error=payments_disabled APP_B_EXTERNAL_LAB_EXECUTION_REQUIRED code=PAYMENTS_DISABLED status=
+12-18 16:13:16.685 I/EE_R2   (12789): reject-case zero-amount msg=resultCode=REJECTED status=FAILED launchRequired=false error=amount_must_be_positive code=INVALID_REQUEST status=
+## App B / adapter
+12-18 16:13:15.779 I/ActivityManager(  711): Start proc 12826:com.dotroid.ee:ee/u0a131 for service com.dotroid.ee/.app.payment.PaymentHostService
+12-18 16:13:16.428 I/EeHostService(12826): onBind handing out manager binder; AIDL re-auth required
+12-18 16:13:16.823 I/TopwiseBindSvc(12851): TopwiseAdapterBindService started in :adapter pid=12851 uid=10130 instance=tw-inst-b49c6781-7b1
+12-18 16:13:16.826 I/TopwiseBindSvc(12851): Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 16:13:16.837 I/TopwiseBindSvc(12851): EE unbound from TopwiseAdapterBindService; cleaning active HAL sessions
+12-18 16:13:16.850 I/TopwiseDeviceSvc(12851): CloudPOS resources released
+12-18 16:13:16.851 I/TopwiseAdapterSession(12851): session stopped
+12-18 16:13:16.859 I/TopwiseDeviceSvc(12851): CloudPOS resources released
+12-18 16:13:16.860 I/TopwiseAdapterSession(12851): session stopped
+12-18 16:13:16.863 I/TopwiseHalEngine(12851): TopwiseAdapterHalEngine stopped reason=service_on_destroy

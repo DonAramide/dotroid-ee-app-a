@@ -829,7 +829,7 @@ class LabIntegrationGateway(
                     ?: error("No available adapter")
                 val opened = entry.openEntrySession(
                     adapterId = adapterId,
-                    preferredTechnologies = listOf("CONTACT", "CONTACTLESS"),
+                    preferredTechnologies = technologiesFrom(fields),
                     timeoutMs = fields["timeoutMs"]?.toLongOrNull() ?: 10_000L,
                 )
                 if (opened.success && opened.session != null) {
@@ -890,7 +890,7 @@ class LabIntegrationGateway(
                         )
                     }
                     "startDetection" -> {
-                        val started = session.startDetection(listOf("CONTACT", "CONTACTLESS"), 10_000L)
+                        val started = session.startDetection(technologiesFrom(fields), fields["timeoutMs"]?.toLongOrNull() ?: 10_000L)
                         ok("success=${started.success}", mapOf("success" to started.success.toString()))
                     }
                     "cancelDetection" -> {
@@ -913,6 +913,10 @@ class LabIntegrationGateway(
             else -> InvocationResult(false, "BLOCKED", "METHOD_NOT_WIRED", "No typed adapter for $interfaceName.$methodName", 0)
         }
     }
+
+    private fun technologiesFrom(fields: Map<String, String>): List<String> =
+        fields["technologies"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }
+            ?: listOf("CONTACT", "CONTACTLESS")
 
     private fun configDocumentFromFields(fields: Map<String, String>): ConfigDocument {
         val payload = fields["payloadJson"]

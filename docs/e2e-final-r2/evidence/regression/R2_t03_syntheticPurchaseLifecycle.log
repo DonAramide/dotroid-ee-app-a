@@ -1,0 +1,49 @@
+# t03_syntheticPurchaseLifecycle package=com.dotroid.ee.integrationlab 2026-12-18T22:59:21.5515838+01:00
+## instrumentation
+OK (1 test)
+INSTRUMENTATION_CODE: -1
+## EE_R2
+12-18 22:59:09.433 I/EE_R2   (31145): IConfigurationService.validateConfiguration category=PASS code=OK msg=valid=true
+12-18 22:59:09.451 I/EE_R2   (31145): IConfigurationService.applyConfiguration category=FAIL code=UNAUTHORIZED msg=applied=false version=1
+12-18 22:59:09.466 I/EE_R2   (31145): IConfigurationService.resetConfiguration category=REJECTED code=UNAUTHORIZED msg=applied=false version=1
+12-18 22:59:09.470 I/EE_R2   (31145): CONFIG_WRITE not granted: applyApplied=false resetApplied=false
+12-18 22:59:18.296 I/EE_R2   (31202): submit requestId=r2-9dec18e6-4720-46a6-b37a-cee015eca37c category=PASS code=ACCEPTED msg=resultCode=ACCEPTED status=ACCEPTED launchRequired=true
+12-18 22:59:19.885 I/EE_R2   (31202): terminal status=APPROVED events=0 sequence=[]
+12-18 22:59:19.885 I/EE_R2   (31202): R2_REQUEST_ID=r2-9dec18e6-4720-46a6-b37a-cee015eca37c
+12-18 22:59:20.098 I/EE_R2   (31202): duplicate msg=resultCode=DUPLICATE status=APPROVED launchRequired=false
+12-18 22:59:20.186 I/EE_R2   (31202): conflicting-duplicate msg=resultCode=CONFLICT status=APPROVED launchRequired=false error=idempotency_conflict code=CONFLICT
+12-18 22:59:20.203 I/EE_R2   (31202): replay from 0 msg=events=3 hasMore=false next=3
+12-18 22:59:20.240 I/EE_R2   (31202): IPaymentService.replayEvents category=PASS code=OK msg=events=0
+12-18 22:59:20.241 I/EE_R2   (31202): replay past end msg=events=0
+12-18 22:59:20.311 I/EE_R2   (31202): cancel-after-terminal category=PASS code=OK msg=cancel success=true
+## App B / adapter
+12-18 22:59:09.428 I/TopwiseAdapterSession(30773): start bind success=true state=CONNECTED err=null
+12-18 22:59:09.443 W/ConfigurationHostService(30747): config_privilege_denied:CONFIG_WRITE
+12-18 22:59:09.444 E/AdapterConnector(30747): HAL_HANDSHAKE pkg=com.dotroid.ee.adapter.topwise id=topwise-mp45p-lab model=MP45P fw=2.1.69 initOk=true initCode=0 initMsg=adapter initialized (MP45P) cloudPos=true healthState=AVAILABLE isAvailable=true
+12-18 22:59:09.461 W/ConfigurationHostService(30747): config_privilege_denied:CONFIG_WRITE
+12-18 22:59:09.485 E/AdapterConnector(30747): REGISTER_RESULT id=topwise-mp45p-lab state=AVAILABLE reason=registered_and_available eligibleMetaCount=1 availableMetaCount=1
+12-18 22:59:09.496 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:09.497 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:09.505 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:09.506 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:09.507 I/TopwiseIccReader(30773): cancel requested
+12-18 22:59:09.508 I/TopwiseRfCardReader(30773): RF cancel
+12-18 22:59:09.509 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:09.511 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:09.514 I/TopwiseDeviceSvc(30773): CloudPOS resources released
+12-18 22:59:09.515 I/TopwiseAdapterSession(30773): session stopped
+12-18 22:59:18.097 I/EeHostService(30747): onBind handing out manager binder; AIDL re-auth required
+12-18 22:59:18.166 I/TopwiseDeviceSvc(30773): CloudPOS connected
+12-18 22:59:18.185 I/TopwiseAdapterSession(30773): start bind success=true state=CONNECTED err=null
+12-18 22:59:18.202 E/AdapterConnector(30747): HAL_HANDSHAKE pkg=com.dotroid.ee.adapter.topwise id=topwise-mp45p-lab model=MP45P fw=2.1.69 initOk=true initCode=0 initMsg=adapter initialized (MP45P) cloudPos=true healthState=AVAILABLE isAvailable=true
+12-18 22:59:18.231 E/AdapterConnector(30747): REGISTER_RESULT id=topwise-mp45p-lab state=AVAILABLE reason=registered_and_available eligibleMetaCount=1 availableMetaCount=1
+12-18 22:59:20.345 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:20.346 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:20.354 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:20.356 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:20.357 I/TopwiseIccReader(30773): cancel requested
+12-18 22:59:20.359 I/TopwiseRfCardReader(30773): RF cancel
+12-18 22:59:20.360 I/TopwiseRfCardReader(30773): RF resources released
+12-18 22:59:20.361 I/TopwiseIccReader(30773): icc resources released
+12-18 22:59:20.365 I/TopwiseDeviceSvc(30773): CloudPOS resources released
+12-18 22:59:20.366 I/TopwiseAdapterSession(30773): session stopped
