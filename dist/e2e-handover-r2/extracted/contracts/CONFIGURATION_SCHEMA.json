@@ -1,0 +1,261 @@
+{
+    "schemaName":  "PaymentUiConfiguration",
+    "schemaVersion":  1,
+    "source":  "ee-app/src/main/java/com/dotroid/ee/app/ui/config/PaymentUiConfiguration.kt",
+    "propertyCount":  46,
+    "precedence":  [
+                       "MandatoryPolicy",
+                       "AdminEnforced (+ locked keys)",
+                       "AdminDefaults",
+                       "AppSpecific",
+                       "PerTransactionOverrides",
+                       "BuiltInDefaults"
+                   ],
+    "snapshotIsolation":  "On ACCEPTED, effectiveUiConfigSnapshot is frozen into the transaction record; later applyConfiguration must not mutate that snapshot.",
+    "overrideScopes":  [
+                           "ADMIN_ENFORCED",
+                           "ADMIN_DEFAULTS",
+                           "APP_SPECIFIC",
+                           "PER_TRANSACTION"
+                       ],
+    "properties":  {
+                       "tapCardText":  {
+                                           "default":  "Tap card",
+                                           "type":  "string",
+                                           "overridable":  true
+                                       },
+                       "showAmountAfterAuthorization":  {
+                                                            "default":  "true",
+                                                            "type":  "boolean",
+                                                            "overridable":  true
+                                                        },
+                       "showProcessingAnimation":  {
+                                                       "default":  "true",
+                                                       "type":  "boolean",
+                                                       "overridable":  true
+                                                   },
+                       "showAmountBeforeCardAccepted":  {
+                                                            "default":  "true",
+                                                            "type":  "boolean",
+                                                            "overridable":  true
+                                                        },
+                       "maskTransactionText":  {
+                                                   "default":  "false",
+                                                   "type":  "boolean",
+                                                   "overridable":  true
+                                               },
+                       "successText":  {
+                                           "default":  "Approved",
+                                           "type":  "string",
+                                           "overridable":  true
+                                       },
+                       "insertCardText":  {
+                                              "default":  "Insert card",
+                                              "type":  "string",
+                                              "overridable":  true
+                                          },
+                       "showMaskedCardNumber":  {
+                                                    "default":  "false",
+                                                    "type":  "boolean",
+                                                    "overridable":  true
+                                                },
+                       "textColor":  {
+                                         "default":  "#FF202124",
+                                         "type":  "color",
+                                         "overridable":  true
+                                     },
+                       "showProcessorName":  {
+                                                 "default":  "false",
+                                                 "type":  "boolean",
+                                                 "overridable":  true
+                                             },
+                       "showCardImage":  {
+                                             "default":  "true",
+                                             "type":  "boolean",
+                                             "overridable":  true
+                                         },
+                       "countdownSeconds":  {
+                                                "default":  "60",
+                                                "type":  "int",
+                                                "overridable":  true
+                                            },
+                       "showCancelButton":  {
+                                                "default":  "true",
+                                                "type":  "boolean",
+                                                "overridable":  true
+                                            },
+                       "showTransactionReference":  {
+                                                        "default":  "true",
+                                                        "type":  "boolean",
+                                                        "overridable":  true
+                                                    },
+                       "showResultScreen":  {
+                                                "default":  "true",
+                                                "type":  "boolean",
+                                                "overridable":  true
+                                            },
+                       "removeCardText":  {
+                                              "default":  "Remove card",
+                                              "type":  "string",
+                                              "overridable":  true
+                                          },
+                       "autoReturnToCaller":  {
+                                                  "default":  "false",
+                                                  "type":  "boolean",
+                                                  "overridable":  true
+                                              },
+                       "showCardholderName":  {
+                                                  "default":  "false",
+                                                  "type":  "boolean",
+                                                  "overridable":  true
+                                              },
+                       "returnToCallerOnFailure":  {
+                                                       "default":  "false",
+                                                       "type":  "boolean",
+                                                       "overridable":  true
+                                                   },
+                       "resultDisplayDurationSeconds":  {
+                                                            "default":  "3",
+                                                            "type":  "int",
+                                                            "overridable":  true
+                                                        },
+                       "showCurrency":  {
+                                            "default":  "true",
+                                            "type":  "boolean",
+                                            "overridable":  true
+                                        },
+                       "showSuccessImage":  {
+                                                "default":  "false",
+                                                "type":  "boolean",
+                                                "overridable":  true
+                                            },
+                       "backgroundColor":  {
+                                               "default":  "#FFFFFFFF",
+                                               "type":  "color",
+                                               "overridable":  true
+                                           },
+                       "showInsertCardText":  {
+                                                  "default":  "true",
+                                                  "type":  "boolean",
+                                                  "overridable":  true
+                                              },
+                       "returnToCallerOnSuccess":  {
+                                                       "default":  "false",
+                                                       "type":  "boolean",
+                                                       "overridable":  true
+                                                   },
+                       "secondaryColor":  {
+                                              "default":  "#FF5F6368",
+                                              "type":  "color",
+                                              "overridable":  true
+                                          },
+                       "processingText":  {
+                                              "default":  "Processing…",
+                                              "type":  "string",
+                                              "overridable":  true
+                                          },
+                       "showAmountAfterCardAccepted":  {
+                                                           "default":  "true",
+                                                           "type":  "boolean",
+                                                           "overridable":  true
+                                                       },
+                       "showRemoveCardText":  {
+                                                  "default":  "true",
+                                                  "type":  "boolean",
+                                                  "overridable":  true
+                                              },
+                       "showTransactionType":  {
+                                                   "default":  "true",
+                                                   "type":  "boolean",
+                                                   "overridable":  true
+                                               },
+                       "failureText":  {
+                                           "default":  "Declined",
+                                           "type":  "string",
+                                           "overridable":  true
+                                       },
+                       "showInsertCardImage":  {
+                                                   "default":  "true",
+                                                   "type":  "boolean",
+                                                   "overridable":  true
+                                               },
+                       "amountTextSize":  {
+                                              "default":  "28",
+                                              "type":  "int",
+                                              "overridable":  true
+                                          },
+                       "showCountdownAfterCardAccepted":  {
+                                                              "default":  "false",
+                                                              "type":  "boolean",
+                                                              "overridable":  true
+                                                          },
+                       "allowManualPay":  {
+                                              "notes":  "Product policy; HOME manual PAY remains disabled",
+                                              "default":  "false",
+                                              "type":  "boolean",
+                                              "overridable":  true
+                                          },
+                       "showCardScheme":  {
+                                              "default":  "true",
+                                              "type":  "boolean",
+                                              "overridable":  true
+                                          },
+                       "showCountdown":  {
+                                             "default":  "false",
+                                             "type":  "boolean",
+                                             "overridable":  true
+                                         },
+                       "showAmount":  {
+                                          "default":  "true",
+                                          "type":  "boolean",
+                                          "overridable":  true
+                                      },
+                       "primaryColor":  {
+                                            "default":  "#FF0B57D0",
+                                            "type":  "color",
+                                            "overridable":  true
+                                        },
+                       "showCardAcceptedText":  {
+                                                    "default":  "true",
+                                                    "type":  "boolean",
+                                                    "overridable":  true
+                                                },
+                       "showResponseCode":  {
+                                                "default":  "true",
+                                                "type":  "boolean",
+                                                "overridable":  true
+                                            },
+                       "showProcessingText":  {
+                                                  "default":  "true",
+                                                  "type":  "boolean",
+                                                  "overridable":  true
+                                              },
+                       "cardAcceptedText":  {
+                                                "default":  "Card accepted",
+                                                "type":  "string",
+                                                "overridable":  true
+                                            },
+                       "maskedTransactionText":  {
+                                                     "default":  "Processing payment",
+                                                     "type":  "string",
+                                                     "overridable":  true
+                                                 },
+                       "swipeCardText":  {
+                                             "default":  "Swipe card",
+                                             "type":  "string",
+                                             "overridable":  true
+                                         },
+                       "showFailureImage":  {
+                                                "default":  "false",
+                                                "type":  "boolean",
+                                                "overridable":  true
+                                            }
+                   },
+    "appA52PropertyNote":  "Authoritative schema exposes 46 PaymentUiConfiguration keys. App A expected 52 properties were not available on-host; classify extra App A keys as FUTURE_INTEGRATION or NOT_SUPPORTED after App A catalogue transfer.",
+    "productionGatesNotInSchema":  {
+                                       "PAYMENTS_DISABLED":  true,
+                                       "PRODUCTION_QUALIFIED":  false,
+                                       "CARD_PRESENT_ENABLED":  false,
+                                       "note":  "BuildConfig invariants — not writable via IConfigurationService"
+                                   }
+}

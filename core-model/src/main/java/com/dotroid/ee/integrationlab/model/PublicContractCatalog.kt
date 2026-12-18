@@ -2,7 +2,7 @@ package com.dotroid.ee.integrationlab.model
 
 object PublicContractCatalog {
     private const val NOTE =
-        "Reconciled against PUBLIC_API_INVENTORY.json / SDK 0.5.0-e32 / commit 2c80699."
+        "Reconciled against PUBLIC_API_INVENTORY.json / SDK 0.5.1-e32-lab / commit 1423f8b."
 
     val all: List<PublicMethodRecord> = buildList {
         payment("getServiceInfo", "PaymentServiceInfo getServiceInfo()", "NONE", "none", "PaymentServiceInfo")
@@ -354,7 +354,7 @@ object PublicContractCatalog {
     ) = PublicMethodRecord(
         interfaceName = iface,
         methodName = name,
-        signature = "SDK_0.5.0-e32 $signature",
+        signature = "SDK_0.5.1-e32-lab $signature",
         plane = plane,
         requestType = request,
         responseType = response,

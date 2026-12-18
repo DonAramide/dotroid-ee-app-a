@@ -362,7 +362,7 @@ class LabIntegrationGateway(
             merchantId = draft.merchantId,
             terminalId = draft.terminalId,
             originalRequestId = draft.originalReference,
-            businessMetadataJson = draft.description?.let { JSONObject().put("description", it).toString() },
+            businessMetadataJson = draft.description?.let { JSONObject().put("notes", it).toString() },
         )
         val safe = Redactor.sanitize(
             mapOf(
@@ -739,14 +739,26 @@ class LabIntegrationGateway(
                     ),
                 )
             }
-            "resetConfiguration" -> InvocationResult(
-                authoritative = false,
-                category = "BLOCKED",
-                errorCode = "CLIENT_WRAPPER_GAP",
-                message = "ConfigurationClient 0.5.0-e32 does not expose resetConfiguration. AIDL exists on IConfigurationService. Listed in App B remediation.",
-                durationMs = 0,
-                sanitized = mapOf("resultCategory" to "BLOCKED"),
-            )
+            "resetConfiguration" -> {
+                val scope = fields["scope"] ?: "ADMIN_DEFAULTS"
+                val reason = fields["reason"] ?: "integration-lab reset probe"
+                val expected = fields["expectedConfigurationVersion"]?.toLongOrNull() ?: 0L
+                val reset = configuration.resetConfiguration(scope, reason, expected)
+                val category = if (reset.applied) "PASS" else "REJECTED"
+                InvocationResult(
+                    authoritative = true,
+                    category = category,
+                    errorCode = reset.error?.category ?: if (reset.applied) "OK" else "RESET_REJECTED",
+                    message = "applied=${reset.applied} version=${reset.effectiveVersion}",
+                    durationMs = 0,
+                    sanitized = mapOf(
+                        "scope" to scope,
+                        "applied" to reset.applied.toString(),
+                        "effectiveVersion" to reset.effectiveVersion.toString(),
+                        "resultCategory" to category,
+                    ),
+                )
+            }
             else -> InvocationResult(
                 authoritative = false,
                 category = "BLOCKED",

@@ -115,4 +115,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.uiautomator)
+    androidTestImplementation("com.dotroid.ee:ee-payment-api:0.5.1-e32-lab")
+    androidTestImplementation("com.dotroid.ee:ee-payment-client:0.5.1-e32-lab")
 }

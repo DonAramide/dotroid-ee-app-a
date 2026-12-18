@@ -230,7 +230,7 @@ class CorePolicyTest {
             it.availability == ContractAvailability.IMPLEMENTED_AND_AVAILABLE ||
                 it.availability == ContractAvailability.IMPLEMENTED_BUT_GATED
         })
-        assertTrue(live.all { it.signature.startsWith("SDK_0.5.0-e32 ") })
+        assertTrue(live.all { it.signature.startsWith("SDK_0.5.1-e32-lab ") })
         assertTrue(live.none { it.signature.contains("EXPECTED_UNVERIFIED") })
         assertTrue(live.all { QualificationCatalog.cases.any { case -> case.id == it.automatedTestId } })
         assertTrue(PublicContractCatalog.all.any {
