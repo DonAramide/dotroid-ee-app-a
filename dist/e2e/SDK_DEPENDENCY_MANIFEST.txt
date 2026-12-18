@@ -1,0 +1,6 @@
+com.dotroid.ee:ee-payment-api:0.5.0-e32
+com.dotroid.ee:ee-payment-client:0.5.0-e32
+com.dotroid.ee:ee-ipc-api:0.5.0-e32
+com.dotroid.ee:ee-ipc-client:0.5.0-e32
+maven=dist/e2e-handover/extracted/maven
+bundleSha256=5916d36db01f64753262f0dfc70860db21b083f5896b0b011ac3140ce46a989a

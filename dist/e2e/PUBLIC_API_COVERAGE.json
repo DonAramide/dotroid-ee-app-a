@@ -1,13 +1,33 @@
 {
   "generated": "2026-12-17",
-  "source": "directive catalog only",
-  "sdkCommit": null,
-  "verifiedPass": 0,
+  "source": "PublicContractCatalog SDK 0.5.0-e32 plus GenuineSdkBinderProbeTest on HE8558H000567",
+  "sdkVersion": "0.5.0-e32",
+  "aidlMethods": 46,
+  "verifiedPass": 3,
   "verifiedFail": 0,
-  "notSupported": 0,
-  "contractMismatch": 0,
-  "blocked": 38,
-  "notRun": 38,
+  "blockedNegativeControl": 1,
+  "localFailDispositionBlocked": 1,
+  "clientWrapperGapNotInvoked": 1,
+  "notRun": 40,
   "quickMic": "NOT_APPLICABLE",
-  "note": "No typed App B invocation was made. BLOCKED is not PASS."
+  "runtimePass": [
+    "IPaymentService.getServiceInfo",
+    "IConfigurationService.getConfigurationSchema",
+    "IPaymentService.createProductUiLaunchDescriptor"
+  ],
+  "runtimeBlocked": [
+    "IPaymentService.submitTransaction"
+  ],
+  "runtimeLocalException": [
+    {
+      "method": "IEEManager.discoverAdapters",
+      "loggedCategory": "FAIL",
+      "disposition": "BLOCKED",
+      "reason": "Entry plane is not connected. Thrown before a Binder call."
+    }
+  ],
+  "clientWrapperGap": [
+    "IConfigurationService.resetConfiguration"
+  ],
+  "note": "Programme FAIL count is 0. submitTransaction BLOCKED is the PAYMENTS_DISABLED negative control. createProductUiLaunchDescriptor passed for SETTINGS and UPDATES."
 }

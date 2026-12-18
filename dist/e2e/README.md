@@ -6,4 +6,8 @@ Installation, trust, and reproduction steps are in `docs/e2e-integration/14_BUIL
 
 Public SDK artifacts are not in this folder. Do not treat the copied `0.5.0-e32` APK as a source-matched engine build.
 
-Verdict: APP_A_APP_B_E2E_LAB_QUALIFICATION_BLOCKED
+Baseline verdict (reports 00–15): APP_A_APP_B_E2E_LAB_QUALIFICATION_BLOCKED
+
+Resume verdict (reports 21–30, device HE8558H000567): APP_A_APP_B_E2E_LAB_QUALIFICATION_PARTIAL_PASS
+
+Production: NOT_AUTHORIZED. Counts and the probe log are in `TEST_RESULTS.json` and `EE_E2E_BINDER_PROBE.log`.

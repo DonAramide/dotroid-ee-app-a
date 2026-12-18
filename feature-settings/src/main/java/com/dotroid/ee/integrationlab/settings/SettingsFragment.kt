@@ -13,7 +13,6 @@ import com.dotroid.ee.integrationlab.common.ConsoleLine
 import com.dotroid.ee.integrationlab.common.ConsoleScreen
 import com.dotroid.ee.integrationlab.common.SimpleWatcher
 import com.dotroid.ee.integrationlab.ipc.GatewayHost
-import com.dotroid.ee.integrationlab.model.AppBIdentity
 import com.dotroid.ee.integrationlab.model.ConfigurationCatalog
 import com.dotroid.ee.integrationlab.model.ConfigurationPresets
 import com.dotroid.ee.integrationlab.model.ConfigurationValidator
@@ -29,7 +28,7 @@ class SettingsFragment : Fragment() {
         val console = ConsoleScreen(inflater.inflate(com.dotroid.ee.integrationlab.common.R.layout.screen_console, container, false))
         screen = console
         console.title.text = "SETTINGS"
-        console.body.text = "Schema ${ConfigurationCatalog.SOURCE}. Editors cover every directive property name. Nothing here is applied to App B until ee-payment-api is linked."
+        console.body.text = "Schema ${ConfigurationCatalog.SOURCE}. Local draft editors mirror App B keys. Apply/validate call the genuine ConfigurationClient. Open App B SETTINGS via tokenized launchProductUi."
         console.input.hint = "Filter properties"
         console.primary.text = "Validate"
         console.secondary.text = "Apply"
@@ -129,8 +128,10 @@ class SettingsFragment : Fragment() {
                 Toast.makeText(requireContext(), "Loaded ${names[which]} into the local draft", Toast.LENGTH_SHORT).show()
             }
             .setNeutralButton("Open App B SETTINGS") { _, _ ->
-                val result = (requireActivity().application as GatewayHost).gateway.openExternal(AppBIdentity.ACTION_SETTINGS)
-                Toast.makeText(requireContext(), result.message, Toast.LENGTH_LONG).show()
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val result = (requireActivity().application as GatewayHost).gateway.launchProductUi("SETTINGS")
+                    Toast.makeText(requireContext(), result.message, Toast.LENGTH_LONG).show()
+                }
             }
             .show()
     }

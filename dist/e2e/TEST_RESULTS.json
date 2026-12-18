@@ -1,14 +1,22 @@
 {
   "generated": "2026-12-17",
-  "verdict": "APP_A_APP_B_E2E_LAB_QUALIFICATION_BLOCKED",
+  "verdict": "APP_A_APP_B_E2E_LAB_QUALIFICATION_PARTIAL_PASS",
+  "production": "NOT_AUTHORIZED",
+  "baselineVerdict": "APP_A_APP_B_E2E_LAB_QUALIFICATION_BLOCKED",
   "appA": {
-    "commit": "b9048bf6098cc36ffb1d18c916740d7a9a4a0e7b",
-    "installedVersion": "1.0.0-lab"
+    "commit": "300efc79e068d90e24ef036938f64a4137667cfc",
+    "installedVersion": "1.0.0-lab",
+    "signerSha256": "da2fed50eb64056e4a54b2005b5fab6e631ffbe7d721a665f57e95d066a9bb1c",
+    "previousSignerSha256": "452446bf6ebd69f7a7a76d38efc35f004e94af415a911009addd0e59791907ff"
   },
   "appB": {
-    "commit": null,
+    "sourceTip": "2c80699",
     "installedVersion": "0.5.0-e32",
-    "classification": "PROVENANCE_UNVERIFIED"
+    "signerSha256": "da2fed50eb64056e4a54b2005b5fab6e631ffbe7d721a665f57e95d066a9bb1c",
+    "handoverApkSha256": "7443cdadfdb4124f065d8150d3d2643baeaf9a0f4ea5f20e321087357ffa5d91",
+    "handoverApkMatch": true,
+    "trustProvisionedRebuildSha256": null,
+    "adapter": "com.dotroid.ee.adapter.topwise 0.4.0-phase3c3"
   },
   "device": {
     "serial": "HE8558H000567",
@@ -16,17 +24,50 @@
     "sdk": 27,
     "display": "Z3326AE_ETRANZACT_MP45P_TSEC_V2.0.5_user"
   },
+  "sdk": {
+    "version": "0.5.0-e32",
+    "present": true,
+    "bundleSha256": "5916d36db01f64753262f0dfc70860db21b083f5896b0b011ac3140ce46a989a",
+    "bundleMatch": true,
+    "internalSums": "OK=166 FAIL=0"
+  },
+  "probe": {
+    "task": "connectedLabDebugAndroidTest",
+    "className": "GenuineSdkBinderProbeTest",
+    "completed": 2,
+    "failed": 0,
+    "build": "BUILD SUCCESSFUL",
+    "log": "dist/e2e/EE_E2E_BINDER_PROBE.log",
+    "stateEnum": "UNAUTHORIZED",
+    "classification": "PARTIALLY_CONNECTED",
+    "entry": false,
+    "payment": true,
+    "configuration": true,
+    "authorization": "ENTRY_AUTH_REJECTED"
+  },
   "counts": {
+    "pass": 10,
+    "fail": 0,
+    "blocked": 15,
+    "notRun": 10,
+    "notApplicable": 1
+  },
+  "baselineCounts": {
     "pass": 4,
     "fail": 0,
     "blocked": 14,
     "notRun": 17
   },
   "payment": {
-    "historicalRequestId": "12ce5aa6-4b6c-4a65-9117-3a9d72775eaa",
-    "outcome": "NOT_SUBMITTED",
-    "error": "SDK_ARTIFACT_MISSING",
+    "outcome": "REJECTED",
+    "error": "PAYMENTS_DISABLED",
+    "category": "BLOCKED",
+    "launchRequired": false,
+    "authoritative": true,
+    "accepted": false,
+    "events": 0,
     "cardRead": false,
-    "liveProcessor": false
+    "liveProcessor": false,
+    "negativeControl": true
   }
 }

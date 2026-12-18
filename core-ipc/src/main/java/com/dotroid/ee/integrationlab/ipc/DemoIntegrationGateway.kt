@@ -8,7 +8,6 @@ import com.dotroid.ee.integrationlab.model.ExecutionMode
 import com.dotroid.ee.integrationlab.model.ExternalLaunchResult
 import com.dotroid.ee.integrationlab.model.InvocationResult
 import com.dotroid.ee.integrationlab.model.PublicMethodRecord
-import com.dotroid.ee.integrationlab.model.SdkArtifacts
 import com.dotroid.ee.integrationlab.model.TransactionDraft
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +50,11 @@ class DemoIntegrationGateway(
     override suspend fun replay(afterSequenceExclusive: Long, maxEvents: Int): InvocationResult =
         illustrative("IPaymentService", "replayEvents")
 
+    override suspend fun launchProductUi(surface: String): ExternalLaunchResult = ExternalLaunchResult(
+        launched = false,
+        message = "DEMO SIMULATION does not open Binder connections. $surface was not launched (DEMO_NO_BINDER).",
+    )
+
     override fun openExternal(action: String?): ExternalLaunchResult = ExternalLauncher.open(context, action)
 
     override fun setPreview(enabled: Boolean) = lab.setPreview(enabled)
@@ -59,7 +63,7 @@ class DemoIntegrationGateway(
         authoritative = false,
         category = "BLOCKED",
         errorCode = "DEMO_NO_BINDER",
-        message = "DEMO SIMULATION. $interfaceName.$methodName was not sent. ${SdkArtifacts.ABSENCE_REASON}",
+        message = "DEMO SIMULATION does not open Binder connections. Public SDK artifacts are present, but the demo flavor must not bind. $interfaceName.$methodName was not sent.",
         durationMs = 0,
         sanitized = mapOf(
             "interfaceName" to interfaceName,

@@ -1,9 +1,16 @@
 {
   "generated": "2026-12-17",
-  "schemaSource": "DIRECTIVE_NAMES_UNVERIFIED",
-  "propertiesInventoriedLocally": 52,
+  "schemaSource": "IConfigurationService.getConfigurationSchema on device",
+  "schemaRead": "PASS",
+  "schemaChars": 965,
+  "schemaBodySaved": false,
+  "authoritativeKeysInLocalCatalog": 46,
+  "legacyKeysNotSupported": 7,
+  "propertiesParsedFromRuntimeSchema": 0,
   "propertiesReadFromAppB": 0,
   "appliedAndReadBack": 0,
-  "settingsLaunch": "NO_ACTIVITY",
-  "note": "Local editors are not an App B configuration schema."
+  "settingsLaunch": "launched=true",
+  "resetConfiguration": "CLIENT_WRAPPER_GAP",
+  "configWriteExercised": false,
+  "note": "getConfigurationSchema returned 965 characters. Those characters were not saved, so property inventory stays NOT_RUN. resetConfiguration was not invoked because ConfigurationClient 0.5.0-e32 has no wrapper."
 }

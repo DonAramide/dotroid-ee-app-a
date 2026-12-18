@@ -101,6 +101,12 @@ data class LabTrustConfiguration(
 
     fun matches(observed: List<String>): Boolean {
         if (!provisioned) return false
-        return observed.any { fingerprint -> fingerprint.uppercase() in approvedCertificateSha256.map { it.uppercase() } }
+        val approved = approvedCertificateSha256.map { normalizeFingerprint(it) }.toSet()
+        return observed.any { fingerprint -> normalizeFingerprint(fingerprint) in approved }
+    }
+
+    companion object {
+        fun normalizeFingerprint(value: String): String =
+            value.trim().lowercase().replace(":", "").replace(" ", "")
     }
 }

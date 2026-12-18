@@ -22,6 +22,7 @@ interface IntegrationGateway {
     suspend fun queryStatus(requestId: String): InvocationResult
     suspend fun cancel(requestId: String): InvocationResult
     suspend fun replay(afterSequenceExclusive: Long, maxEvents: Int): InvocationResult
+    suspend fun launchProductUi(surface: String): ExternalLaunchResult
     fun openExternal(action: String?): ExternalLaunchResult
     fun setPreview(enabled: Boolean)
 }

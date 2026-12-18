@@ -85,7 +85,11 @@ class QualificationRunner(
         }
         CaseKind.SERVICE_AVAILABLE -> serviceCase(expectAvailable = true)
         CaseKind.SERVICE_UNAVAILABLE -> serviceCase(expectAvailable = false)
-        CaseKind.BLOCKED_NO_SDK -> TestResultState.BLOCKED to SdkArtifacts.ABSENCE_REASON
+        CaseKind.BLOCKED_NO_SDK -> if (SdkArtifacts.PRESENT) {
+            TestResultState.PASS to "Public SDK artifacts resolved (${SdkArtifacts.MAVEN_GROUP}:${SdkArtifacts.MAVEN_VERSION})."
+        } else {
+            TestResultState.BLOCKED to "Public SDK artifacts are not resolved."
+        }
         CaseKind.BLOCKED_NO_DEVICE -> TestResultState.BLOCKED to
             "No authorized device observation was recorded. UI Automator evidence is not claimed."
         CaseKind.NOT_APPLICABLE_FUTURE -> TestResultState.NOT_APPLICABLE to

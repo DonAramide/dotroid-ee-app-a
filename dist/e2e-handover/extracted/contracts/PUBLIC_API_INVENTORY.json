@@ -1,0 +1,249 @@
+{
+  "inventoryVersion": 1,
+  "generatedFrom": "C:\\dev\\dotroid-emv-engine",
+  "branch": "feat/ee-payment-engine",
+  "baselineCommit": "537c6b39df8c5f86dc0b4317984cd758f8f11d57",
+  "protocols": [
+    {
+      "name": "DOTROID_PAYMENT_IPC",
+      "versionEncoded": 1001,
+      "versionDisplay": "v1.1",
+      "minSupported": 1001,
+      "maxSupported": 1001,
+      "plane": "payment+configuration"
+    },
+    {
+      "name": "DOTROID_EE_ENTRY_IPC",
+      "versionEncoded": 1,
+      "versionDisplay": "v1",
+      "minSupported": 1,
+      "maxSupported": 1,
+      "plane": "entry",
+      "constantSource": "EeIpcContract.PROTOCOL_VERSION"
+    }
+  ],
+  "bindActions": {
+    "entry": "com.dotroid.ee.action.BIND_EE_SERVICE",
+    "payment": "com.dotroid.ee.action.BIND_PAYMENT_SERVICE",
+    "configuration": "com.dotroid.ee.action.BIND_CONFIGURATION_SERVICE",
+    "adapter": "com.dotroid.ee.adapter.action.BIND"
+  },
+  "activityActions": {
+    "HOME": "android.intent.action.MAIN + LAUNCHER",
+    "PAY": "com.dotroid.ee.action.PAY",
+    "SETTINGS": "com.dotroid.ee.action.SETTINGS",
+    "UPDATES": "com.dotroid.ee.action.UPDATES"
+  },
+  "hostPackage": "com.dotroid.ee",
+  "minSdk": 26,
+  "targetSdk": 34,
+  "api27Compatible": true,
+  "publicModules": [
+    {
+      "gradlePath": ":ee-payment-api",
+      "mavenCoords": "com.dotroid.ee:ee-payment-api:0.5.0-e32",
+      "contents": ["AIDL", "Parcelable models", "PaymentContract", "SensitiveDataGuard", "consumer ProGuard"]
+    },
+    {
+      "gradlePath": ":ee-payment-client",
+      "mavenCoords": "com.dotroid.ee:ee-payment-client:0.5.0-e32",
+      "apiDependsOn": ["com.dotroid.ee:ee-payment-api:0.5.0-e32"],
+      "contents": ["PaymentClient", "ConfigurationClient", "PaymentLaunchIntents"]
+    },
+    {
+      "gradlePath": ":ee-ipc-api",
+      "mavenCoords": "com.dotroid.ee:ee-ipc-api:0.5.0-e32",
+      "contents": ["AIDL entry plane", "EeIpcContract", "signed trust helpers", "consumer ProGuard"]
+    },
+    {
+      "gradlePath": ":ee-ipc-client",
+      "mavenCoords": "com.dotroid.ee:ee-ipc-client:0.5.0-e32",
+      "apiDependsOn": ["com.dotroid.ee:ee-ipc-api:0.5.0-e32"],
+      "contents": ["EeIpcClient", "EeServiceConnector", "Kotlin session wrappers"]
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "IPaymentService",
+      "module": "ee-payment-api",
+      "aidl": "com/dotroid/ee/payment/IPaymentService.aidl",
+      "methods": [
+        {"name": "getServiceInfo", "returns": "PaymentServiceInfo", "params": []},
+        {"name": "getProtocolVersion", "returns": "int", "params": []},
+        {"name": "getCapabilities", "returns": "PaymentCapabilities", "params": []},
+        {"name": "negotiateProtocol", "returns": "PaymentProtocolNegotiation", "params": ["int clientProtocolVersion", "String clientInstanceId"]},
+        {"name": "submitTransaction", "returns": "PaymentSubmitResult", "params": ["PaymentTransactionRequest request", "IPaymentCallback callback"], "privileges": ["PAYMENT_SUBMIT", "PAYMENT_EVENT_LISTEN if callback"]},
+        {"name": "getTransactionStatus", "returns": "PaymentStatusSnapshot", "params": ["String requestId"], "privileges": ["PAYMENT_STATUS_READ"]},
+        {"name": "cancelTransaction", "returns": "PaymentOperationResult", "params": ["String requestId", "String reason"], "privileges": ["PAYMENT_CANCEL"]},
+        {"name": "registerTransactionListener", "returns": "PaymentOperationResult", "params": ["String listenerId", "String requestIdOrNull", "IPaymentCallback callback"], "privileges": ["PAYMENT_EVENT_LISTEN"]},
+        {"name": "unregisterTransactionListener", "returns": "PaymentOperationResult", "params": ["String listenerId"]},
+        {"name": "replayEvents", "returns": "PaymentEventReplayPage", "params": ["String requestId", "long afterSequenceExclusive", "int maxEvents"], "privileges": ["PAYMENT_STATUS_READ"]},
+        {"name": "createPaymentLaunchDescriptor", "returns": "PaymentLaunchDescriptor", "params": ["String requestId"]},
+        {"name": "createProductUiLaunchDescriptor", "returns": "PaymentLaunchDescriptor", "params": ["String surface"], "notes": "surface=SETTINGS|UPDATES; additive v1.1 LAB remediation"}
+      ]
+    },
+    {
+      "name": "IPaymentCallback",
+      "module": "ee-payment-api",
+      "oneway": true,
+      "methods": [
+        {"name": "onPaymentEvent", "returns": "void", "params": ["PaymentEvent event"]}
+      ]
+    },
+    {
+      "name": "IConfigurationService",
+      "module": "ee-payment-api",
+      "methods": [
+        {"name": "getConfigurationSchema", "returns": "String", "params": [], "privileges": ["CONFIG_SCHEMA_READ"]},
+        {"name": "getEffectiveConfiguration", "returns": "String", "params": ["String scope"], "privileges": ["CONFIG_READ"]},
+        {"name": "validateConfiguration", "returns": "ConfigValidationResult", "params": ["ConfigDocument document"], "privileges": ["CONFIG_VALIDATE"]},
+        {"name": "applyConfiguration", "returns": "ConfigApplyResult", "params": ["ConfigDocument document"], "privileges": ["CONFIG_WRITE"]},
+        {"name": "resetConfiguration", "returns": "ConfigApplyResult", "params": ["String scope", "String reason", "long expectedConfigurationVersion"], "privileges": ["CONFIG_WRITE"]}
+      ]
+    },
+    {
+      "name": "IEEManager",
+      "module": "ee-ipc-api",
+      "methods": [
+        {"name": "getServiceInfo", "returns": "EeServiceInfoDto", "params": []},
+        {"name": "getProtocolVersion", "returns": "int", "params": []},
+        {"name": "getServiceInstanceId", "returns": "String", "params": []},
+        {"name": "getSupportedIpcCapabilities", "returns": "List<String>", "params": []},
+        {"name": "getHealthService", "returns": "IEEHealth", "params": []},
+        {"name": "getServiceHealth", "returns": "EeHealthDto", "params": []},
+        {"name": "negotiateProtocol", "returns": "IpcOperationResultDto", "params": ["int clientProtocolVersion", "String clientId"]},
+        {"name": "discoverAdapters", "returns": "List<AdapterMetadataDto>", "params": ["String requestId"]},
+        {"name": "getAdapterInfo", "returns": "IAdapterInfo", "params": ["String adapterId"]},
+        {"name": "openEntrySession", "returns": "OpenEntrySessionResponseDto", "params": ["OpenEntrySessionRequestDto request"]},
+        {"name": "querySession", "returns": "EntrySessionSnapshotDto", "params": ["String sessionId", "String expectedServiceInstanceId"]},
+        {"name": "closeEntrySession", "returns": "IpcOperationResultDto", "params": ["String requestId", "String sessionId", "String expectedServiceInstanceId", "String reason"]},
+        {"name": "registerClientCallback", "returns": "IpcOperationResultDto", "params": ["String clientId", "IEntryCallback callback"]},
+        {"name": "unregisterClientCallback", "returns": "IpcOperationResultDto", "params": ["String clientId"]},
+        {"name": "resolveUnknownOutcome", "returns": "IpcOperationResultDto", "params": ["String requestId", "String sessionId", "String resolutionNote"]}
+      ]
+    },
+    {
+      "name": "IEntrySession",
+      "module": "ee-ipc-api",
+      "methods": [
+        {"name": "getSessionId", "returns": "String", "params": []},
+        {"name": "getOperationId", "returns": "String", "params": []},
+        {"name": "getServiceInstanceId", "returns": "String", "params": []},
+        {"name": "getState", "returns": "String", "params": []},
+        {"name": "getSupportedEntryTechnologies", "returns": "List<String>", "params": []},
+        {"name": "readNonFinancialStatus", "returns": "EntrySessionSnapshotDto", "params": []},
+        {"name": "startDetection", "returns": "IpcOperationResultDto", "params": ["StartDetectionRequestDto request", "IEntryCallback callback"]},
+        {"name": "cancelDetection", "returns": "IpcOperationResultDto", "params": ["String requestId", "String reason"]},
+        {"name": "requestSafeCleanup", "returns": "IpcOperationResultDto", "params": ["String requestId", "String reason"]},
+        {"name": "releaseSession", "returns": "IpcOperationResultDto", "params": ["String requestId", "String reason"]}
+      ]
+    },
+    {
+      "name": "IEntryCallback",
+      "module": "ee-ipc-api",
+      "methods": [
+        {"name": "onEntryEvent", "returns": "void", "params": ["EntryEventDto event"]}
+      ]
+    },
+    {
+      "name": "IEEHealth",
+      "module": "ee-ipc-api",
+      "methods": [
+        {"name": "getHealth", "returns": "EeHealthDto", "params": []}
+      ]
+    },
+    {
+      "name": "IAdapterInfo",
+      "module": "ee-ipc-api",
+      "methods": [
+        {"name": "getMetadata", "returns": "AdapterMetadataDto", "params": []}
+      ]
+    }
+  ],
+  "models": [
+    "PaymentTransactionRequest",
+    "PaymentSubmitResult",
+    "PaymentStatusSnapshot",
+    "PaymentEvent",
+    "PaymentEventReplayPage",
+    "PaymentLaunchDescriptor",
+    "PaymentCapabilities",
+    "PaymentServiceInfo",
+    "PaymentProtocolNegotiation",
+    "PaymentOperationResult",
+    "PaymentError",
+    "ConfigDocument",
+    "ConfigValidationResult",
+    "ConfigApplyResult",
+    "ProcessorCapabilities",
+    "EeServiceInfoDto",
+    "EeHealthDto",
+    "AdapterMetadataDto",
+    "OpenEntrySessionRequestDto",
+    "OpenEntrySessionResponseDto",
+    "EntrySessionSnapshotDto",
+    "EntryEventDto",
+    "StartDetectionRequestDto",
+    "IpcOperationResultDto"
+  ],
+  "noteOnPaymentTransactionResult": "There is no separate PaymentTransactionResult AIDL type. Terminal outcomes are delivered via PaymentEvent (TRANSACTION_COMPLETED / UNKNOWN_OUTCOME) and PaymentStatusSnapshot.",
+  "errorCodesPayment": {
+    "OK": 0,
+    "UNAUTHORIZED_CALLER": 2001,
+    "UNSUPPORTED_PROTOCOL": 2002,
+    "INVALID_REQUEST": 2003,
+    "PAYMENTS_DISABLED": 2004,
+    "CONFLICT": 2005,
+    "NOT_FOUND": 2006,
+    "RATE_LIMITED": 2007,
+    "ENTITLEMENT_DENIED": 2008,
+    "HARDWARE_BUSY": 2009,
+    "CONFIG_VERSION_CONFLICT": 2010,
+    "INTERNAL_ERROR": 2099
+  },
+  "privileges": [
+    "PAYMENT_SUBMIT",
+    "PAYMENT_STATUS_READ",
+    "PAYMENT_CANCEL",
+    "PAYMENT_EVENT_LISTEN",
+    "CONFIG_SCHEMA_READ",
+    "CONFIG_READ",
+    "CONFIG_VALIDATE",
+    "CONFIG_WRITE",
+    "PRODUCT_UI_LAUNCH"
+  ],
+  "kotlinClients": {
+    "PaymentClient": {
+      "module": "ee-payment-client",
+      "methods": [
+        "connect", "disconnect", "isConnected", "addDeathListener",
+        "getServiceInfo", "getProtocolVersion", "getCapabilities", "negotiateProtocol",
+        "submit", "getStatus", "cancel", "registerListener", "unregisterListener",
+        "replayEvents", "createLaunchDescriptor", "createProductUiLaunchDescriptor"
+      ]
+    },
+    "ConfigurationClient": {
+      "module": "ee-payment-client",
+      "methods": [
+        "connect", "disconnect",
+        "getConfigurationSchema", "getEffectiveConfiguration",
+        "validateConfiguration", "applyConfiguration", "resetConfiguration"
+      ]
+    },
+    "EeIpcClient": {
+      "module": "ee-ipc-client",
+      "notes": "Entry plane typed client; see EeIpcClient.kt / EeServiceConnector.kt"
+    }
+  },
+  "appADirectiveMethodCompatibility": {
+    "note": "App A repository not present on this host (C:\\dev\\dotroid-ee-app-a missing). Classification is against the authoritative App B contract, not a reconstructed App A catalogue.",
+    "summaryPolicy": "Map App A expected names to the interfaces above. Prefer PaymentClient/ConfigurationClient/EeIpcClient wrappers over raw AIDL.",
+    "knownMappings": [
+      {"appAExpectation": "IPaymentService.submit*", "status": "IMPLEMENTED", "actual": "submitTransaction"},
+      {"appAExpectation": "PaymentTransactionResult", "status": "RENAMED", "actual": "PaymentStatusSnapshot + PaymentEvent"},
+      {"appAExpectation": "SETTINGS/UPDATES launch actions", "status": "IMPLEMENTED", "actual": "createProductUiLaunchDescriptor + ACTION_SETTINGS/ACTION_UPDATES (token-gated)"},
+      {"appAExpectation": "Live processor submit while PAYMENTS_DISABLED", "status": "NOT_SUPPORTED", "actual": "returns PAYMENTS_DISABLED=2004"},
+      {"appAExpectation": "Wildcard trust / untrusted package", "status": "NOT_SUPPORTED", "actual": "fail-closed CallerAuthenticator / LAB trust specs"}
+    ]
+  }
+}

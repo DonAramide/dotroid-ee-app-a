@@ -1,3 +1,8 @@
 {
-  "approvedCertificateSha256": []
+  "approvedCertificateSha256": [
+    "da2fed50eb64056e4a54b2005b5fab6e631ffbe7d721a665f57e95d066a9bb1c"
+  ],
+  "source": "App B handover RELEASE_MANIFEST / trust/APP_B_SIGNER_SHA256.txt",
+  "handoverCommit": "2c80699",
+  "notes": "Pin is the measured App B LAB debug signer. Mutual caller trust still requires App B LAB_TRUSTED_CALLER_SPEC provisioning for this App A package and certificate."
 }

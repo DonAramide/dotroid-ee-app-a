@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.dotroid.ee</groupId>
+  <artifactId>ee-ipc-client</artifactId>
+  <version>0.5.0-e32</version>
+  <packaging>aar</packaging>
+  <name>ee-ipc-client</name>
+  <description>Dotroid EE public SDK module ee-ipc-client</description>
+  <dependencies>
+    <dependency>
+      <groupId>com.dotroid.ee</groupId>
+      <artifactId>ee-ipc-api</artifactId>
+      <version>0.5.0-e32</version>
+    </dependency>
+  </dependencies>
+</project>

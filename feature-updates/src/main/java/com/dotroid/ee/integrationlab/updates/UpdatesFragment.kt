@@ -10,7 +10,6 @@ import androidx.lifecycle.lifecycleScope
 import com.dotroid.ee.integrationlab.common.ConsoleLine
 import com.dotroid.ee.integrationlab.common.ConsoleScreen
 import com.dotroid.ee.integrationlab.ipc.GatewayHost
-import com.dotroid.ee.integrationlab.model.AppBIdentity
 import com.dotroid.ee.integrationlab.storage.StorageHost
 import kotlinx.coroutines.launch
 
@@ -32,8 +31,10 @@ class UpdatesFragment : Fragment() {
         console.secondary.setOnClickListener { status() }
         console.tertiary.setOnClickListener { replay() }
         console.extra.setOnClickListener {
-            val result = (requireActivity().application as GatewayHost).gateway.openExternal(AppBIdentity.ACTION_UPDATES)
-            Toast.makeText(requireContext(), result.message, Toast.LENGTH_LONG).show()
+            viewLifecycleOwner.lifecycleScope.launch {
+                val result = (requireActivity().application as GatewayHost).gateway.launchProductUi("UPDATES")
+                Toast.makeText(requireContext(), result.message, Toast.LENGTH_LONG).show()
+            }
         }
         console.adapter.onClick = { line ->
             tab = line.id
@@ -83,7 +84,7 @@ class UpdatesFragment : Fragment() {
         val requestId = screen?.input?.text?.toString().orEmpty().ifBlank { return }
         viewLifecycleOwner.lifecycleScope.launch {
             val result = (requireActivity().application as GatewayHost).gateway.queryStatus(requestId)
-            Toast.makeText(requireContext(), "${result.errorCode}: authoritative status was not read", Toast.LENGTH_LONG).show()
+            Toast.makeText(requireContext(), "${result.category} ${result.errorCode}: ${result.message}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -91,7 +92,7 @@ class UpdatesFragment : Fragment() {
         val cursor = screen?.input?.text?.toString()?.toLongOrNull() ?: 0L
         viewLifecycleOwner.lifecycleScope.launch {
             val result = (requireActivity().application as GatewayHost).gateway.replay(cursor, 50)
-            Toast.makeText(requireContext(), "${result.errorCode}: replay was not sent", Toast.LENGTH_LONG).show()
+            Toast.makeText(requireContext(), "${result.category} ${result.errorCode}: ${result.message}", Toast.LENGTH_LONG).show()
         }
     }
 

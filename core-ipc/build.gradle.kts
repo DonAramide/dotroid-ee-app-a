@@ -20,4 +20,8 @@ dependencies {
     implementation(project(":core-security"))
     implementation(project(":core-diagnostics"))
     implementation(libs.coroutines.android)
+    implementation("com.dotroid.ee:ee-payment-api:0.5.0-e32")
+    implementation("com.dotroid.ee:ee-payment-client:0.5.0-e32")
+    implementation("com.dotroid.ee:ee-ipc-api:0.5.0-e32")
+    implementation("com.dotroid.ee:ee-ipc-client:0.5.0-e32")
 }

@@ -8,6 +8,18 @@ import java.math.BigDecimal
 
 class CorePolicyTest {
     @Test
+    fun labTrustMatchesColonSeparatedObservedFingerprint() {
+        val trust = LabTrustConfiguration(
+            setOf("da2fed50eb64056e4a54b2005b5fab6e631ffbe7d721a665f57e95d066a9bb1c"),
+        )
+        assertTrue(
+            trust.matches(
+                listOf("DA:2F:ED:50:EB:64:05:6E:4A:54:B2:00:5B:5F:AB:6E:63:1F:FB:E7:D7:21:A6:65:F5:7E:95:D0:66:A9:BB:1C"),
+            ),
+        )
+    }
+
+    @Test
     fun ngnFiveThousandIsFiveHundredThousandMinorUnits() {
         val minor = Money.toMinorUnits(BigDecimal("5000.00"), "NGN")
         assertEquals(500000L, minor)
@@ -191,13 +203,13 @@ class CorePolicyTest {
             ConfigurationCatalog.defaults() + mapOf(
                 "showAmount" to "false",
                 "failureText" to "Approved",
-                "logoUri" to "file:///data/secret",
+                "backgroundColor" to "not-a-color",
                 "unknownKey" to "x",
             ),
         )
         assertTrue(problems.any { it.contains("Mandatory amount") })
         assertTrue(problems.any { it.contains("contradict") })
-        assertTrue(problems.any { it.contains("content") })
+        assertTrue(problems.any { it.contains("#RRGGBB") })
         assertTrue(problems.any { it.contains("Unknown key") })
     }
 
@@ -211,11 +223,42 @@ class CorePolicyTest {
     }
 
     @Test
-    fun everyDiscoveredExpectationHasABlockedAutomatedId() {
-        val methods = PublicContractCatalog.all.filter { it.availability == ContractAvailability.DOCUMENTED_NOT_IMPLEMENTED }
-        assertTrue(methods.size >= 38)
-        assertTrue(methods.all { QualificationCatalog.cases.any { case -> case.id == it.automatedTestId } })
-        assertTrue(PublicContractCatalog.all.none { it.availability == ContractAvailability.IMPLEMENTED_AND_AVAILABLE })
+    fun reconciledContractMatchesSdkInventory() {
+        val live = PublicContractCatalog.all.filter { it.availability != ContractAvailability.NOT_APPLICABLE }
+        assertTrue(live.size >= 38)
+        assertTrue(live.all {
+            it.availability == ContractAvailability.IMPLEMENTED_AND_AVAILABLE ||
+                it.availability == ContractAvailability.IMPLEMENTED_BUT_GATED
+        })
+        assertTrue(live.all { it.signature.startsWith("SDK_0.5.0-e32 ") })
+        assertTrue(live.none { it.signature.contains("EXPECTED_UNVERIFIED") })
+        assertTrue(live.all { QualificationCatalog.cases.any { case -> case.id == it.automatedTestId } })
+        assertTrue(PublicContractCatalog.all.any {
+            it.interfaceName == "QuickMic" &&
+                it.availability == ContractAvailability.NOT_APPLICABLE &&
+                it.environment == "FUTURE_INTEGRATION"
+        })
+        val paymentVersion = live.first { it.interfaceName == "IPaymentService" && it.methodName == "getProtocolVersion" }
+        assertTrue(paymentVersion.signature.contains("int getProtocolVersion()"))
+        assertEquals(AppBIdentity.EXPECTED_PAYMENT_PROTOCOL, paymentVersion.protocol)
+        val entryVersion = live.first { it.interfaceName == "IEEManager" && it.methodName == "getProtocolVersion" }
+        assertEquals("DOTROID_EE_ENTRY_IPC v1", entryVersion.protocol)
+        val submit = live.first { it.methodName == "submitTransaction" }
+        assertEquals(ContractAvailability.IMPLEMENTED_BUT_GATED, submit.availability)
+        assertTrue(submit.signature.contains("submitTransaction(PaymentTransactionRequest request, IPaymentCallback callback)"))
+        val replay = live.first { it.methodName == "replayEvents" }
+        assertTrue(replay.signature.contains("replayEvents(String requestId, long afterSequenceExclusive, int maxEvents)"))
+        val launch = live.first { it.methodName == "createPaymentLaunchDescriptor" }
+        assertTrue(launch.signature.contains("createPaymentLaunchDescriptor(String requestId)"))
+        val product = live.first { it.methodName == "createProductUiLaunchDescriptor" }
+        assertTrue(product.signature.contains("createProductUiLaunchDescriptor(String surface)"))
+        assertTrue(product.uiLocation.contains("SETTINGS") && product.uiLocation.contains("UPDATES"))
+        assertEquals(46, ConfigurationCatalog.properties.size)
+        assertEquals("APP_B_CONFIGURATION_SCHEMA_v1_46", ConfigurationCatalog.SOURCE)
+        assertEquals(7, ConfigurationCatalog.UNSUPPORTED_LEGACY_APP_A_PROPERTIES.size)
+        assertTrue(ConfigurationCatalog.UNSUPPORTED_LEGACY_APP_A_PROPERTIES.all { it.status == "NOT_SUPPORTED" })
+        assertTrue(ConfigurationCatalog.properties.none { it.name == "logoUri" || it.name == "amountTextColor" })
+        assertTrue(SdkArtifacts.PRESENT)
     }
 
     @Test

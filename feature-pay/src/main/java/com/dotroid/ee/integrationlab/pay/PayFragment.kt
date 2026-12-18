@@ -127,20 +127,21 @@ class PayFragment : Fragment() {
             val localNote = if (decision is IdempotencyDecision.ReplayOriginal) {
                 "Local ledger replayed the identical fingerprint."
             } else {
-                "Local reference stored before the blocked submit."
+                "Local reference stored before typed submit."
             }
+            val outcome = result.sanitized["outcome"] ?: result.errorCode ?: FinancialOutcome.NOT_SUBMITTED.name
             screen.payResult.text = listOf(
-                FinancialOutcome.NOT_SUBMITTED.name,
+                outcome,
                 "Authoritative: ${result.authoritative}",
+                "Category: ${result.category}",
                 result.errorCode,
                 result.message,
                 localNote,
                 "Minor units ${draft.amountMinor} ${draft.currency}",
                 "Fingerprint ${draft.fingerprint()}",
                 "Requested primary ${draft.primaryProcessor ?: "none"} · secondary ${draft.secondaryProcessor ?: "none"}",
-                "Actual processor: not selected. App A did not route.",
-                "Fallback: not attempted.",
-                "Launch descriptor: not requested. Direct PAY Activity intents are not used.",
+                "App A does not route processors; App B decides.",
+                "PAY launch only via engine launch descriptor token when ACCEPTED.",
             ).joinToString("\n")
             if (!screen.duplicateCheck.isChecked) {
                 requestId = UUID.randomUUID().toString()
@@ -159,14 +160,14 @@ class PayFragment : Fragment() {
     private fun query() {
         viewLifecycleOwner.lifecycleScope.launch {
             val result = (requireActivity().application as GatewayHost).gateway.queryStatus(requestId)
-            binding?.payResult?.text = "Status enquiry did not run.\n${result.errorCode}\n${result.message}\nActivity completion would not be treated as financial completion."
+            binding?.payResult?.text = "Status\n${result.category} ${result.errorCode}\n${result.message}\nActivity completion is never treated as financial completion."
         }
     }
 
     private fun cancel() {
         viewLifecycleOwner.lifecycleScope.launch {
             val result = (requireActivity().application as GatewayHost).gateway.cancel(requestId)
-            binding?.payResult?.text = "Cancel did not run.\n${result.errorCode}\n${result.message}"
+            binding?.payResult?.text = "Cancel\n${result.category} ${result.errorCode}\n${result.message}"
         }
     }
 

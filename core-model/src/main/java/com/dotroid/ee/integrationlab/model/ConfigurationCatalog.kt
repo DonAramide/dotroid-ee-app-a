@@ -20,30 +20,42 @@ data class ConfigProperty(
     val mandatoryDisclosure: Boolean = false,
 )
 
+data class UnsupportedLegacyProperty(
+    val name: String,
+    val status: String = "NOT_SUPPORTED",
+)
+
 object ConfigurationCatalog {
-    const val SOURCE = "DIRECTIVE_NAMES_UNVERIFIED"
+    const val SOURCE = "APP_B_CONFIGURATION_SCHEMA_v1_46"
+
+    val UNSUPPORTED_LEGACY_APP_A_PROPERTIES: List<UnsupportedLegacyProperty> = listOf(
+        UnsupportedLegacyProperty("logoUri"),
+        UnsupportedLegacyProperty("amountTextColor"),
+        UnsupportedLegacyProperty("insertCardImageUri"),
+        UnsupportedLegacyProperty("successImageUri"),
+        UnsupportedLegacyProperty("failureImageUri"),
+        UnsupportedLegacyProperty("showTransactionProcessingImage"),
+        UnsupportedLegacyProperty("transactionProcessingImageUri"),
+    )
 
     val properties: List<ConfigProperty> = listOf(
-        color("backgroundColor", "Branding", "#0B1220"),
-        color("primaryColor", "Branding", "#3B82F6"),
-        color("secondaryColor", "Branding", "#14B8A6"),
-        color("textColor", "Branding", "#F8FAFC"),
-        image("logoUri", "Branding"),
+        color("backgroundColor", "Branding", "#FFFFFFFF"),
+        color("primaryColor", "Branding", "#FF0B57D0"),
+        color("secondaryColor", "Branding", "#FF5F6368"),
+        color("textColor", "Branding", "#FF202124"),
         bool("showAmount", "Amount", "true", mandatory = true),
         bool("showCurrency", "Amount", "true", mandatory = true),
         bool("showAmountBeforeCardAccepted", "Amount", "true"),
         bool("showAmountAfterCardAccepted", "Amount", "true"),
         bool("showAmountAfterAuthorization", "Amount", "true"),
-        color("amountTextColor", "Amount", "#F8FAFC"),
-        number("amountTextSize", "Amount", "24", 12, 48),
+        number("amountTextSize", "Amount", "28", 12, 48),
         bool("showTransactionType", "Transaction", "true"),
         bool("showProcessorName", "Transaction", "false"),
         bool("showCardholderName", "Transaction", "false"),
         bool("showCardImage", "Card", "true"),
         bool("showCardScheme", "Card", "true"),
-        bool("showMaskedCardNumber", "Card", "true"),
+        bool("showMaskedCardNumber", "Card", "false"),
         bool("showInsertCardImage", "Card", "true"),
-        image("insertCardImageUri", "Card"),
         bool("showInsertCardText", "Card", "true"),
         text("insertCardText", "Card", "Insert card"),
         text("tapCardText", "Card", "Tap card"),
@@ -53,29 +65,26 @@ object ConfigurationCatalog {
         bool("showRemoveCardText", "Card", "true"),
         text("removeCardText", "Card", "Remove card"),
         bool("showProcessingText", "Processing", "true"),
-        text("processingText", "Processing", "Processing"),
+        text("processingText", "Processing", "Processing…"),
         bool("showProcessingAnimation", "Processing", "true"),
         bool("maskTransactionText", "Processing", "false"),
-        text("maskedTransactionText", "Processing", "Please wait"),
+        text("maskedTransactionText", "Processing", "Processing payment"),
         bool("showCountdown", "Processing", "false"),
-        number("countdownSeconds", "Processing", "30", 0, 180),
+        number("countdownSeconds", "Processing", "60", 0, 180),
         bool("showCountdownAfterCardAccepted", "Processing", "false"),
         bool("showCancelButton", "Processing", "true"),
-        bool("showTransactionProcessingImage", "Processing", "false"),
-        image("transactionProcessingImageUri", "Processing"),
         bool("showResultScreen", "Result", "true", mandatory = true),
         text("successText", "Result", "Approved"),
         text("failureText", "Result", "Declined"),
-        bool("showSuccessImage", "Result", "true"),
-        image("successImageUri", "Result"),
-        bool("showFailureImage", "Result", "true"),
-        image("failureImageUri", "Result"),
+        bool("showSuccessImage", "Result", "false"),
+        bool("showFailureImage", "Result", "false"),
         bool("showResponseCode", "Result", "true", mandatory = true),
         bool("showTransactionReference", "Result", "true"),
         bool("autoReturnToCaller", "Result", "false"),
         bool("returnToCallerOnSuccess", "Result", "false"),
         bool("returnToCallerOnFailure", "Result", "false"),
-        number("resultDisplayDurationSeconds", "Result", "5", 0, 120),
+        number("resultDisplayDurationSeconds", "Result", "3", 0, 120),
+        bool("allowManualPay", "Policy", "false"),
     )
 
     fun defaults(): Map<String, String> = properties.associate { it.name to it.defaultValue }
@@ -91,9 +100,6 @@ object ConfigurationCatalog {
 
     private fun number(name: String, group: String, default: String, min: Int, max: Int) =
         ConfigProperty(name, PropertyType.NUMBER, group, default, "CONFIG_WRITE", min, max)
-
-    private fun image(name: String, group: String) =
-        ConfigProperty(name, PropertyType.IMAGE_URI, group, "", "CONFIG_WRITE")
 }
 
 object ConfigurationPresets {
@@ -115,18 +121,16 @@ object ConfigurationPresets {
             "showTransactionReference" to "true",
         ),
         "Dark Theme" to mapOf(
-            "backgroundColor" to "#0B1220",
-            "primaryColor" to "#3B82F6",
-            "secondaryColor" to "#14B8A6",
-            "textColor" to "#F8FAFC",
-            "amountTextColor" to "#F8FAFC",
+            "backgroundColor" to "#FF0B1220",
+            "primaryColor" to "#FF3B82F6",
+            "secondaryColor" to "#FF14B8A6",
+            "textColor" to "#FFF8FAFC",
         ),
         "Light Theme" to mapOf(
-            "backgroundColor" to "#F8FAFC",
-            "primaryColor" to "#1D4ED8",
-            "secondaryColor" to "#0F766E",
-            "textColor" to "#0F172A",
-            "amountTextColor" to "#0F172A",
+            "backgroundColor" to "#FFF8FAFC",
+            "primaryColor" to "#FF1D4ED8",
+            "secondaryColor" to "#FF0F766E",
+            "textColor" to "#FF0F172A",
         ),
         "Custom Merchant Branding" to mapOf(
             "primaryColor" to "#7C3AED",

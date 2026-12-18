@@ -1,0 +1,37 @@
+{
+    "programme":  "Dotroid Enterprise EMV Execution Engine",
+    "authorization":  "APP_B_AUTHORITATIVE_RECOVERY_AND_E2E_SDK_HANDOVER_APPROVED",
+    "recoveredRepo":  "C:\\\\dev\\\\dotroid-emv-engine",
+    "branch":  "feat/ee-payment-engine",
+    "commit":  "537c6b39df8c5f86dc0b4317984cd758f8f11d57",
+    "protocolPayment":  "DOTROID_PAYMENT_IPC v1.1",
+    "protocolPaymentEncoded":  1001,
+    "protocolEntry":  1,
+    "sdkVersion":  "0.5.0-e32",
+    "apk":  {
+                "sha256":  "7443cdadfdb4124f065d8150d3d2643baeaf9a0f4ea5f20e321087357ffa5d91",
+                "signerSha256":  "da2fed50eb64056e4a54b2005b5fab6e631ffbe7d721a665f57e95d066a9bb1c",
+                "versionName":  "0.5.0-e32",
+                "applicationId":  "com.dotroid.ee",
+                "path":  "apk/dotroid-ee-lab.apk",
+                "versionCode":  1,
+                "variant":  "debug"
+            },
+    "publicSdk":  [
+                      "public-sdk/ee-payment-api.aar",
+                      "public-sdk/ee-payment-client.aar",
+                      "public-sdk/ee-ipc-api.aar",
+                      "public-sdk/ee-ipc-client.aar"
+                  ],
+    "mavenGroup":  "com.dotroid.ee",
+    "mavenVersion":  "0.5.0-e32",
+    "gates":  {
+                  "PAYMENTS_DISABLED":  true,
+                  "PRODUCTION_QUALIFIED":  false,
+                  "CARD_PRESENT_ENABLED":  false
+              },
+    "consumerCompile":  "PASS",
+    "topwiseAdapter":  "0.4.0-phase3c3 COMPATIBLE (not replaced)",
+    "installationDisposition":  "OWNER_DECISION_REQUIRED_IF_DEVICE_SIGNER_UNKNOWN_ELSE_COMPATIBLE_IN_PLACE_UPDATE_FOR_MATCHING_DEBUG_CERT",
+    "verdict":  "APP_B_E2E_INTEGRATION_BUNDLE_READY_WITH_CAVEATS"
+}

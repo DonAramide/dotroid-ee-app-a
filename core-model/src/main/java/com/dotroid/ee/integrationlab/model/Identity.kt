@@ -3,7 +3,7 @@ package com.dotroid.ee.integrationlab.model
 object AppBIdentity {
     const val PACKAGE = "com.dotroid.ee"
     const val EXPECTED_PAYMENT_PROTOCOL = "DOTROID_PAYMENT_IPC v1.1"
-    const val EXPECTED_ENTRY_PROTOCOL = "DOTROID_ENTRY_IPC"
+    const val EXPECTED_ENTRY_PROTOCOL = "DOTROID_EE_ENTRY_IPC v1"
     const val ACTION_BIND_ENTRY = "com.dotroid.ee.action.BIND_EE_SERVICE"
     const val ACTION_BIND_PAYMENT = "com.dotroid.ee.action.BIND_PAYMENT_SERVICE"
     const val ACTION_BIND_CONFIGURATION = "com.dotroid.ee.action.BIND_CONFIGURATION_SERVICE"
@@ -70,8 +70,11 @@ object SdkArtifacts {
     const val PAYMENT_CLIENT = "ee-payment-client"
     const val ENTRY_API = "ee-ipc-api"
     const val ENTRY_CLIENT = "ee-ipc-client"
-    const val PRESENT = false
-    const val ABSENCE_REASON =
-        "Public SDK AARs were not found and C:\\dev\\dotroid-emv-engine is not present. " +
-            "No typed Binder call was issued and no financial result was invented."
+    const val MAVEN_GROUP = "com.dotroid.ee"
+    const val MAVEN_VERSION = "0.5.0-e32"
+    const val PRESENT = true
+    const val ABSENCE_REASON = ""
+    const val STATUS =
+        "RESOLVED com.dotroid.ee:ee-payment-api/ee-payment-client/ee-ipc-api/ee-ipc-client:0.5.0-e32 " +
+            "from dist/e2e-handover/extracted/maven (bundle SHA-256 5916d36d…)."
 }
