@@ -1,0 +1,85 @@
+12-18 10:36:04.930   711   938 D MtkConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=42220, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] (release request)
+12-18 10:36:05.054   711  2590 D MtkConnectivityService: requestNetwork for uid/pid:10129/24805 NetworkRequest [ TRACK_DEFAULT id=42221, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ]
+12-18 10:36:05.058   711   931 D WIFI    : got request NetworkRequest [ TRACK_DEFAULT id=42221, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:05.058   711   931 D WIFI_UT : got request NetworkRequest [ TRACK_DEFAULT id=42221, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:05.059   711   954 D Ethernet: got request NetworkRequest [ TRACK_DEFAULT id=42221, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:05.059  1095  1095 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=42221, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:05.509 24327 24327 I TopwiseAdapterApp: Topwise adapter app start v=0.4.0-phase3c3
+12-18 10:36:05.571 24327 24327 I TopwiseBindSvc: TopwiseAdapterBindService started in :adapter pid=24327 uid=10130 instance=tw-inst-2d4f89c1-dbd
+12-18 10:36:05.574 24327 24327 I TopwiseBindSvc: Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 10:36:05.722 24300 24317 W AdapterConnector: Adapter HAL Binder died id=topwise-mp45p-lab inst=null reason=adapter_binder_died:com.dotroid.ee.adapter.topwise
+12-18 10:36:05.746 24300 24325 E AdapterConnector: HAL_HANDSHAKE_EXCEPTION pkg=com.dotroid.ee.adapter.topwise hal_handshake_exception:DeadObjectException:null
+12-18 10:36:05.746 24300 24325 E AdapterConnector: android.os.DeadObjectException
+12-18 10:36:05.746 24300 24325 E AdapterConnector: 	at android.os.BinderProxy.transactNative(Native Method)
+12-18 10:36:05.746 24300 24325 E AdapterConnector: 	at android.os.BinderProxy.transact(Binder.java:766)
+12-18 10:36:05.746 24300 24325 E AdapterConnector: 	at com.dotroid.ee.hal.IAdapterHal$Stub$Proxy.initializeAdapter(IAdapterHal.java:253)
+12-18 10:36:05.746 24300 24325 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.connectVerifiedEndpoint(AdapterConnector.kt:379)
+12-18 10:36:05.746 24300 24325 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.discoverAndBindAll(AdapterConnector.kt:260)
+12-18 10:36:05.746 24300 24325 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.triggerAdapterDiscoveryAsync$lambda$1(EeHostEngine.kt:183)
+12-18 10:36:05.746 24300 24325 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.$r8$lambda$oZKsGCOZqRW1w8jOO4tG0d7mGtc(Unknown Source:0)
+12-18 10:36:05.746 24300 24325 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine$$ExternalSyntheticLambda1.run(Unknown Source:4)
+12-18 10:36:05.746 24300 24325 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1162)
+12-18 10:36:05.746 24300 24325 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:636)
+12-18 10:36:05.746 24300 24325 E AdapterConnector: 	at java.lang.Thread.run(Thread.java:764)
+12-18 10:36:06.142 24353 24353 I TopwiseAdapterApp: Topwise adapter app start v=0.4.0-phase3c3
+12-18 10:36:06.192 24353 24353 I TopwiseBindSvc: TopwiseAdapterBindService started in :adapter pid=24353 uid=10130 instance=tw-inst-bb778bda-ec7
+12-18 10:36:06.195 24353 24353 I TopwiseBindSvc: Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 10:36:06.334 24300 24317 W AdapterConnector: Adapter HAL Binder died id=topwise-mp45p-lab inst=null reason=adapter_binder_died:com.dotroid.ee.adapter.topwise
+12-18 10:36:06.346 24300 24352 E AdapterConnector: HAL_HANDSHAKE_EXCEPTION pkg=com.dotroid.ee.adapter.topwise hal_handshake_exception:DeadObjectException:null
+12-18 10:36:06.346 24300 24352 E AdapterConnector: android.os.DeadObjectException
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at android.os.BinderProxy.transactNative(Native Method)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at android.os.BinderProxy.transact(Binder.java:766)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at com.dotroid.ee.hal.IAdapterHal$Stub$Proxy.initializeAdapter(IAdapterHal.java:253)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.connectVerifiedEndpoint(AdapterConnector.kt:379)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.discoverAndBindAll(AdapterConnector.kt:260)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.handleRemoteBinderDeath$lambda$14(AdapterConnector.kt:470)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.$r8$lambda$Yx-rd2M9pmX1e2wIIdOK-ua1bHo(Unknown Source:0)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector$$ExternalSyntheticLambda1.run(Unknown Source:4)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:457)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at java.util.concurrent.ScheduledThreadPoolExecutor$ScheduledFutureTask.run(ScheduledThreadPoolExecutor.java:301)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1162)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:636)
+12-18 10:36:06.346 24300 24352 E AdapterConnector: 	at java.lang.Thread.run(Thread.java:764)
+12-18 10:36:09.529   711   938 D MtkConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=42221, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] (release request)
+12-18 10:36:09.579   711 28250 D MtkConnectivityService: requestNetwork for uid/pid:10129/24805 NetworkRequest [ TRACK_DEFAULT id=42222, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ]
+12-18 10:36:09.581   711   954 D Ethernet: got request NetworkRequest [ TRACK_DEFAULT id=42222, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:09.581   711   931 D WIFI    : got request NetworkRequest [ TRACK_DEFAULT id=42222, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:09.582   711   931 D WIFI_UT : got request NetworkRequest [ TRACK_DEFAULT id=42222, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:09.582  1095  1095 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=42222, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:11.444 24496 24496 I TopwiseAdapterApp: Topwise adapter app start v=0.4.0-phase3c3
+12-18 10:36:11.488 24496 24496 I TopwiseBindSvc: TopwiseAdapterBindService started in :adapter pid=24496 uid=10130 instance=tw-inst-409aa09a-c40
+12-18 10:36:11.490 24496 24496 I TopwiseBindSvc: Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 10:36:11.636 24470 24489 W AdapterConnector: Adapter HAL Binder died id=topwise-mp45p-lab inst=null reason=adapter_binder_died:com.dotroid.ee.adapter.topwise
+12-18 10:36:11.644 24470 24494 E AdapterConnector: HAL_HANDSHAKE_EXCEPTION pkg=com.dotroid.ee.adapter.topwise hal_handshake_exception:DeadObjectException:null
+12-18 10:36:11.644 24470 24494 E AdapterConnector: android.os.DeadObjectException
+12-18 10:36:11.644 24470 24494 E AdapterConnector: 	at android.os.BinderProxy.transactNative(Native Method)
+12-18 10:36:11.644 24470 24494 E AdapterConnector: 	at android.os.BinderProxy.transact(Binder.java:766)
+12-18 10:36:11.644 24470 24494 E AdapterConnector: 	at com.dotroid.ee.hal.IAdapterHal$Stub$Proxy.initializeAdapter(IAdapterHal.java:253)
+12-18 10:36:11.644 24470 24494 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.connectVerifiedEndpoint(AdapterConnector.kt:379)
+12-18 10:36:11.644 24470 24494 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.discoverAndBindAll(AdapterConnector.kt:260)
+12-18 10:36:11.644 24470 24494 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.triggerAdapterDiscoveryAsync$lambda$1(EeHostEngine.kt:183)
+12-18 10:36:11.644 24470 24494 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.$r8$lambda$oZKsGCOZqRW1w8jOO4tG0d7mGtc(Unknown Source:0)
+12-18 10:36:11.644 24470 24494 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine$$ExternalSyntheticLambda1.run(Unknown Source:4)
+12-18 10:36:11.644 24470 24494 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1162)
+12-18 10:36:11.644 24470 24494 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:636)
+12-18 10:36:11.644 24470 24494 E AdapterConnector: 	at java.lang.Thread.run(Thread.java:764)
+12-18 10:36:11.896   711   938 D MtkConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=42222, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] (release request)
+12-18 10:36:12.026   711  2950 D MtkConnectivityService: requestNetwork for uid/pid:10129/24805 NetworkRequest [ TRACK_DEFAULT id=42223, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ]
+12-18 10:36:12.027   711   931 D WIFI    : got request NetworkRequest [ TRACK_DEFAULT id=42223, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:12.027   711   931 D WIFI_UT : got request NetworkRequest [ TRACK_DEFAULT id=42223, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:12.029   711   954 D Ethernet: got request NetworkRequest [ TRACK_DEFAULT id=42223, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:12.031  1095  1095 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=42223, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:12.082 24522 24522 I TopwiseAdapterApp: Topwise adapter app start v=0.4.0-phase3c3
+12-18 10:36:12.128 24522 24522 I TopwiseBindSvc: TopwiseAdapterBindService started in :adapter pid=24522 uid=10130 instance=tw-inst-42964906-3ca
+12-18 10:36:12.131 24522 24522 I TopwiseBindSvc: Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 10:36:12.296 24522 24534 I TopwiseAdapterSession: start bind success=true state=CONNECTED err=null
+12-18 10:36:12.332 24470 24521 E AdapterConnector: HAL_HANDSHAKE pkg=com.dotroid.ee.adapter.topwise id=topwise-mp45p-lab model=MP45P fw=2.1.69 initOk=true initCode=0 initMsg=adapter initialized (MP45P) cloudPos=true healthState=AVAILABLE isAvailable=true
+12-18 10:36:12.349 24470 24489 W AdapterConnector: Adapter HAL Binder died id=topwise-mp45p-lab inst=null reason=adapter_binder_died:com.dotroid.ee.adapter.topwise
+12-18 10:36:12.370 24470 24521 E AdapterConnector: REGISTER_RESULT id=topwise-mp45p-lab state=UNAVAILABLE reason=registered_unavailable eligibleMetaCount=1 availableMetaCount=0
+12-18 10:36:14.356   711   938 D MtkConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=42223, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] (release request)
+12-18 10:36:14.469   711  2950 D MtkConnectivityService: requestNetwork for uid/pid:10129/24805 NetworkRequest [ TRACK_DEFAULT id=42224, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ]
+12-18 10:36:14.470   711   931 D WIFI    : got request NetworkRequest [ TRACK_DEFAULT id=42224, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:14.470   711   931 D WIFI_UT : got request NetworkRequest [ TRACK_DEFAULT id=42224, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:14.471   711   954 D Ethernet: got request NetworkRequest [ TRACK_DEFAULT id=42224, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60
+12-18 10:36:14.473  1095  1095 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ TRACK_DEFAULT id=42224, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN] ] with score 60

@@ -1,0 +1,85 @@
+12-18 10:03:38.261   711   774 I ActivityManager: Start proc 21468:com.dotroid.ee/u0a131 for activity com.dotroid.ee/.app.ui.HomeActivity
+12-18 10:03:41.424   359   359 I ADB_SERVICES: service_to_fd shell,v2,TERM=dumb,raw:am startservice -a com.dotroid.ee.action.BIND_EE_SERVICE -n com.dotroid.ee/com.dotroid.ee.app.EeHostService
+12-18 10:03:41.640   711  7683 I ActivityManager: Start proc 21530:com.dotroid.ee:ee/u0a131 for service com.dotroid.ee/.app.EeHostService
+12-18 10:03:42.220   711 23628 I ActivityManager: Start proc 21557:com.dotroid.ee.adapter.topwise:adapter/u0a130 for service com.dotroid.ee.adapter.topwise/.TopwiseAdapterBindService
+12-18 10:03:42.430 21557 21557 I TopwiseAdapterApp: Topwise adapter app start v=0.4.0-phase3c3
+12-18 10:03:42.469 21557 21557 I TopwiseBindSvc: TopwiseAdapterBindService started in :adapter pid=21557 uid=10130 instance=tw-inst-d8e46b92-8fa
+12-18 10:03:42.471 21557 21557 I TopwiseBindSvc: Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 10:03:42.489 21530 21553 E AdapterConnector: HAL_HANDSHAKE_EXCEPTION pkg=com.dotroid.ee.adapter.topwise hal_handshake_exception:SecurityException:2002:missing_lab_trust_digests
+12-18 10:03:42.489 21530 21553 E AdapterConnector: java.lang.SecurityException: 2002:missing_lab_trust_digests
+12-18 10:03:42.489 21530 21553 E AdapterConnector: 	at android.os.Parcel.readException(Parcel.java:2013)
+12-18 10:03:42.489 21530 21553 E AdapterConnector: 	at android.os.Parcel.readException(Parcel.java:1959)
+12-18 10:03:42.489 21530 21553 E AdapterConnector: 	at com.dotroid.ee.hal.IAdapterHal$Stub$Proxy.getHalProtocolVersion(IAdapterHal.java:215)
+12-18 10:03:42.489 21530 21553 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.connectVerifiedEndpoint(AdapterConnector.kt:335)
+12-18 10:03:42.489 21530 21553 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.discoverAndBindAll(AdapterConnector.kt:260)
+12-18 10:03:42.489 21530 21553 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.triggerAdapterDiscoveryAsync$lambda$1(EeHostEngine.kt:183)
+12-18 10:03:42.489 21530 21553 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.$r8$lambda$oZKsGCOZqRW1w8jOO4tG0d7mGtc(Unknown Source:0)
+12-18 10:03:42.489 21530 21553 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine$$ExternalSyntheticLambda1.run(Unknown Source:4)
+12-18 10:03:42.489 21530 21553 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1162)
+12-18 10:03:42.489 21530 21553 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:636)
+12-18 10:03:42.489 21530 21553 E AdapterConnector: 	at java.lang.Thread.run(Thread.java:764)
+12-18 10:03:42.496 21557 21557 I TopwiseBindSvc: EE unbound from TopwiseAdapterBindService; cleaning active HAL sessions
+12-18 10:03:42.521 21557 21557 I TopwiseHalEngine: TopwiseAdapterHalEngine stopped reason=service_on_destroy
+12-18 10:03:48.548   711  2622 W ActivityManager: Scheduling restart of crashed service com.dotroid.ee/.app.EeHostService in 1000ms
+12-18 10:03:49.601   711   800 I ActivityManager: Start proc 21611:com.dotroid.ee:ee/u0a131 for service com.dotroid.ee/.app.EeHostService
+12-18 10:03:50.075   711 28250 I ActivityManager: Start proc 21638:com.dotroid.ee.adapter.topwise:adapter/u0a130 for service com.dotroid.ee.adapter.topwise/.TopwiseAdapterBindService
+12-18 10:03:50.307 21638 21638 I TopwiseAdapterApp: Topwise adapter app start v=0.4.0-phase3c3
+12-18 10:03:50.360 21638 21638 I TopwiseBindSvc: TopwiseAdapterBindService started in :adapter pid=21638 uid=10130 instance=tw-inst-8722e489-39f
+12-18 10:03:50.363 21638 21638 I TopwiseBindSvc: Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 10:03:50.386 21611 21636 E AdapterConnector: HAL_HANDSHAKE_EXCEPTION pkg=com.dotroid.ee.adapter.topwise hal_handshake_exception:SecurityException:2002:missing_lab_trust_digests
+12-18 10:03:50.386 21611 21636 E AdapterConnector: java.lang.SecurityException: 2002:missing_lab_trust_digests
+12-18 10:03:50.386 21611 21636 E AdapterConnector: 	at android.os.Parcel.readException(Parcel.java:2013)
+12-18 10:03:50.386 21611 21636 E AdapterConnector: 	at android.os.Parcel.readException(Parcel.java:1959)
+12-18 10:03:50.386 21611 21636 E AdapterConnector: 	at com.dotroid.ee.hal.IAdapterHal$Stub$Proxy.getHalProtocolVersion(IAdapterHal.java:215)
+12-18 10:03:50.386 21611 21636 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.connectVerifiedEndpoint(AdapterConnector.kt:335)
+12-18 10:03:50.386 21611 21636 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.discoverAndBindAll(AdapterConnector.kt:260)
+12-18 10:03:50.386 21611 21636 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.triggerAdapterDiscoveryAsync$lambda$1(EeHostEngine.kt:183)
+12-18 10:03:50.386 21611 21636 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.$r8$lambda$oZKsGCOZqRW1w8jOO4tG0d7mGtc(Unknown Source:0)
+12-18 10:03:50.386 21611 21636 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine$$ExternalSyntheticLambda1.run(Unknown Source:4)
+12-18 10:03:50.386 21611 21636 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1162)
+12-18 10:03:50.386 21611 21636 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:636)
+12-18 10:03:50.386 21611 21636 E AdapterConnector: 	at java.lang.Thread.run(Thread.java:764)
+12-18 10:03:50.391 21638 21638 I TopwiseBindSvc: EE unbound from TopwiseAdapterBindService; cleaning active HAL sessions
+12-18 10:03:50.410 21638 21638 I TopwiseHalEngine: TopwiseAdapterHalEngine stopped reason=service_on_destroy
+12-18 10:04:01.674   711 25863 W ActivityManager: Scheduling restart of crashed service com.dotroid.ee/.app.EeHostService in 4000ms
+12-18 10:04:05.693   711   800 I ActivityManager: Start proc 21698:com.dotroid.ee:ee/u0a131 for service com.dotroid.ee/.app.EeHostService
+12-18 10:04:06.274   711  2590 I ActivityManager: Start proc 21724:com.dotroid.ee.adapter.topwise:adapter/u0a130 for service com.dotroid.ee.adapter.topwise/.TopwiseAdapterBindService
+12-18 10:04:06.558 21724 21724 I TopwiseAdapterApp: Topwise adapter app start v=0.4.0-phase3c3
+12-18 10:04:06.591 21724 21724 I TopwiseBindSvc: TopwiseAdapterBindService started in :adapter pid=21724 uid=10130 instance=tw-inst-72b0cc8f-01d
+12-18 10:04:06.593 21724 21724 I TopwiseBindSvc: Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 10:04:06.635 21698 21722 E AdapterConnector: HAL_HANDSHAKE_EXCEPTION pkg=com.dotroid.ee.adapter.topwise hal_handshake_exception:SecurityException:2002:missing_lab_trust_digests
+12-18 10:04:06.635 21698 21722 E AdapterConnector: java.lang.SecurityException: 2002:missing_lab_trust_digests
+12-18 10:04:06.635 21698 21722 E AdapterConnector: 	at android.os.Parcel.readException(Parcel.java:2013)
+12-18 10:04:06.635 21698 21722 E AdapterConnector: 	at android.os.Parcel.readException(Parcel.java:1959)
+12-18 10:04:06.635 21698 21722 E AdapterConnector: 	at com.dotroid.ee.hal.IAdapterHal$Stub$Proxy.getHalProtocolVersion(IAdapterHal.java:215)
+12-18 10:04:06.635 21698 21722 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.connectVerifiedEndpoint(AdapterConnector.kt:335)
+12-18 10:04:06.635 21698 21722 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.discoverAndBindAll(AdapterConnector.kt:260)
+12-18 10:04:06.635 21698 21722 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.triggerAdapterDiscoveryAsync$lambda$1(EeHostEngine.kt:183)
+12-18 10:04:06.635 21698 21722 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.$r8$lambda$oZKsGCOZqRW1w8jOO4tG0d7mGtc(Unknown Source:0)
+12-18 10:04:06.635 21698 21722 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine$$ExternalSyntheticLambda1.run(Unknown Source:4)
+12-18 10:04:06.635 21698 21722 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1162)
+12-18 10:04:06.635 21698 21722 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:636)
+12-18 10:04:06.635 21698 21722 E AdapterConnector: 	at java.lang.Thread.run(Thread.java:764)
+12-18 10:04:06.648 21724 21724 I TopwiseBindSvc: EE unbound from TopwiseAdapterBindService; cleaning active HAL sessions
+12-18 10:04:06.669 21724 21724 I TopwiseHalEngine: TopwiseAdapterHalEngine stopped reason=service_on_destroy
+12-18 10:04:27.261   711 24768 W ActivityManager: Scheduling restart of crashed service com.dotroid.ee/.app.EeHostService in 16000ms
+12-18 10:04:43.322   711   800 I ActivityManager: Start proc 21802:com.dotroid.ee:ee/u0a131 for service com.dotroid.ee/.app.EeHostService
+12-18 10:04:43.861   711  2622 I ActivityManager: Start proc 21828:com.dotroid.ee.adapter.topwise:adapter/u0a130 for service com.dotroid.ee.adapter.topwise/.TopwiseAdapterBindService
+12-18 10:04:44.056 21828 21828 I TopwiseAdapterApp: Topwise adapter app start v=0.4.0-phase3c3
+12-18 10:04:44.146 21828 21828 I TopwiseBindSvc: TopwiseAdapterBindService started in :adapter pid=21828 uid=10130 instance=tw-inst-e4502dcc-e5f
+12-18 10:04:44.148 21828 21828 I TopwiseBindSvc: Exposing IAdapterHal binder action=com.dotroid.ee.adapter.action.BIND
+12-18 10:04:44.168 21802 21826 E AdapterConnector: HAL_HANDSHAKE_EXCEPTION pkg=com.dotroid.ee.adapter.topwise hal_handshake_exception:SecurityException:2002:missing_lab_trust_digests
+12-18 10:04:44.168 21802 21826 E AdapterConnector: java.lang.SecurityException: 2002:missing_lab_trust_digests
+12-18 10:04:44.168 21802 21826 E AdapterConnector: 	at android.os.Parcel.readException(Parcel.java:2013)
+12-18 10:04:44.168 21802 21826 E AdapterConnector: 	at android.os.Parcel.readException(Parcel.java:1959)
+12-18 10:04:44.168 21802 21826 E AdapterConnector: 	at com.dotroid.ee.hal.IAdapterHal$Stub$Proxy.getHalProtocolVersion(IAdapterHal.java:215)
+12-18 10:04:44.168 21802 21826 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.connectVerifiedEndpoint(AdapterConnector.kt:335)
+12-18 10:04:44.168 21802 21826 E AdapterConnector: 	at com.dotroid.ee.app.adapter.AdapterConnector.discoverAndBindAll(AdapterConnector.kt:260)
+12-18 10:04:44.168 21802 21826 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.triggerAdapterDiscoveryAsync$lambda$1(EeHostEngine.kt:183)
+12-18 10:04:44.168 21802 21826 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine.$r8$lambda$oZKsGCOZqRW1w8jOO4tG0d7mGtc(Unknown Source:0)
+12-18 10:04:44.168 21802 21826 E AdapterConnector: 	at com.dotroid.ee.app.EeHostEngine$$ExternalSyntheticLambda1.run(Unknown Source:4)
+12-18 10:04:44.168 21802 21826 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1162)
+12-18 10:04:44.168 21802 21826 E AdapterConnector: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:636)
+12-18 10:04:44.168 21802 21826 E AdapterConnector: 	at java.lang.Thread.run(Thread.java:764)
+12-18 10:04:44.174 21828 21828 I TopwiseBindSvc: EE unbound from TopwiseAdapterBindService; cleaning active HAL sessions
+12-18 10:04:44.197 21828 21828 I TopwiseHalEngine: TopwiseAdapterHalEngine stopped reason=service_on_destroy

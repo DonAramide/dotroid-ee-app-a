@@ -1,0 +1,10 @@
+package:com.dotroid.ee
+package:com.iips.dotroid
+package:com.dotroid.ee.adapter.topwise
+    versionCode=2 minSdk=26 targetSdk=34
+    versionName=0.5.1-e32-lab
+    lastUpdateTime=2026-12-17 23:04:54
+    versionCode=1 minSdk=26 targetSdk=34
+    versionName=0.4.0-phase3c3
+    lastUpdateTime=2026-12-17 11:22:40
+Z3326AE_ETRANZACT_MP45P_TSEC_V2.0.5_user
