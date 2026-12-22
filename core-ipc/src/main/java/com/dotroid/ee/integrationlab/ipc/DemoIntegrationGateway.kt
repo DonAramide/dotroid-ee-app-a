@@ -8,6 +8,7 @@ import com.dotroid.ee.integrationlab.model.ExecutionMode
 import com.dotroid.ee.integrationlab.model.ExternalLaunchResult
 import com.dotroid.ee.integrationlab.model.InvocationResult
 import com.dotroid.ee.integrationlab.model.PublicMethodRecord
+import com.dotroid.ee.integrationlab.model.SubmitDisposition
 import com.dotroid.ee.integrationlab.model.TransactionDraft
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,7 +42,8 @@ class DemoIntegrationGateway(
     override suspend fun invoke(method: PublicMethodRecord, fields: Map<String, String>): InvocationResult =
         illustrative(method.interfaceName, method.methodName)
 
-    override suspend fun submit(draft: TransactionDraft): InvocationResult = illustrative("IPaymentService", "submitTransaction")
+    override suspend fun submit(draft: TransactionDraft): InvocationResult =
+        illustrative("IPaymentService", "submitTransaction").copy(submitDisposition = SubmitDisposition.NOT_SENT)
 
     override suspend fun queryStatus(requestId: String): InvocationResult = illustrative("IPaymentService", "getTransactionStatus")
 

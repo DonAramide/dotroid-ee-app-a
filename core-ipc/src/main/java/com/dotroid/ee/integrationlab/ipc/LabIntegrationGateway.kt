@@ -10,27 +10,29 @@ import com.dotroid.ee.integrationlab.model.ConnectionSnapshot
 import com.dotroid.ee.integrationlab.model.ConnectionState
 import com.dotroid.ee.integrationlab.model.ExecutionMode
 import com.dotroid.ee.integrationlab.model.ExternalLaunchResult
+import com.dotroid.ee.integrationlab.model.GatewayError
 import com.dotroid.ee.integrationlab.model.IpcDiagnostic
 import com.dotroid.ee.integrationlab.model.InvocationResult
 import com.dotroid.ee.integrationlab.model.LabTrustConfiguration
+import com.dotroid.ee.integrationlab.model.PaymentStatusObservation
+import com.dotroid.ee.integrationlab.model.Plane
+import com.dotroid.ee.integrationlab.model.PlaneLinkState
 import com.dotroid.ee.integrationlab.model.PublicMethodRecord
 import com.dotroid.ee.integrationlab.model.Redactor
 import com.dotroid.ee.integrationlab.model.SdkArtifacts
+import com.dotroid.ee.integrationlab.model.SubmitDisposition
 import com.dotroid.ee.integrationlab.model.TransactionDraft
 import com.dotroid.ee.integrationlab.security.PackageInspector
 import com.dotroid.ee.integrationlab.security.ServiceResolver
-import com.dotroid.ee.ipc.client.AndroidEeServiceConnector
-import com.dotroid.ee.ipc.client.EeConnectionState
 import com.dotroid.ee.ipc.client.EeIpcClient
 import com.dotroid.ee.payment.ConfigDocument
-import com.dotroid.ee.payment.PaymentContract
 import com.dotroid.ee.payment.PaymentErrorCodes
 import com.dotroid.ee.payment.PaymentTransactionRequest
 import com.dotroid.ee.payment.client.ConfigurationClient
 import com.dotroid.ee.payment.client.PaymentClient
-import com.dotroid.ee.payment.client.PaymentClientConfig
-import com.dotroid.ee.payment.client.PaymentClientException
 import com.dotroid.ee.payment.client.toProductUiIntent
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -54,10 +57,15 @@ class LabIntegrationGateway(
     private val trustProvider: () -> LabTrustConfiguration,
     private val diagnostics: DiagnosticSink,
     private val executionMode: ExecutionMode = ExecutionMode.LAB_BINDER,
+    linkFactory: PlaneLinkFactory? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    planeSupervisor: PlaneSupervisor? = null,
 ) : IntegrationGateway {
     override val mode: ExecutionMode = executionMode
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val mutex = Mutex()
+    private val factory: PlaneLinkFactory = linkFactory ?: SdkPlaneLinkFactory(context)
+    private val supervisor: PlaneSupervisor = planeSupervisor ?: PlaneSupervisor(scope, ioDispatcher)
     private val mutableConnection = MutableStateFlow(baseSnapshot("Not connected."))
     private val mutablePreview = MutableStateFlow(false)
     private val mutableLast = MutableStateFlow<Map<String, InvocationResult>>(emptyMap())
@@ -67,211 +75,28 @@ class LabIntegrationGateway(
     override val lastInvocations: StateFlow<Map<String, InvocationResult>> = mutableLast.asStateFlow()
     val diagnosticsFlow: SharedFlow<IpcDiagnostic> = mutableEvents.asSharedFlow()
 
-    @Volatile private var paymentClient: PaymentClient? = null
-    @Volatile private var configurationClient: ConfigurationClient? = null
-    @Volatile private var entryClient: EeIpcClient? = null
+    @Volatile private var trustVerified = false
+    @Volatile private var approvedPins: Set<String> = emptySet()
     @Volatile private var activeEntrySessionId: String? = null
     @Volatile private var activeEntryServiceInstanceId: String? = null
     @Volatile private var activeEntrySession: com.dotroid.ee.ipc.client.EeClientSession? = null
 
+    init {
+        scope.launch {
+            supervisor.states.collect { links -> mutableConnection.update { applyLinks(it, links) } }
+        }
+    }
+
     override suspend fun connect() {
-        mutex.withLock {
-            if (mode == ExecutionMode.DEMO_SIMULATION) {
-                publish(baseSnapshot("DEMO SIMULATION. No Binder connection was opened."))
-                return
-            }
-            publish(mutableConnection.value.copy(state = ConnectionState.DISCOVERING, detail = "Checking package installation."))
-            val observed = withContext(Dispatchers.IO) { inspector.inspect(AppBIdentity.PACKAGE) }
-            if (!observed.installed) {
-                tearDownClients()
-                publish(
-                    baseSnapshot("App B package ${AppBIdentity.PACKAGE} is not installed.").copy(
-                        state = ConnectionState.NOT_INSTALLED,
-                        installed = false,
-                    ),
-                )
-                return
-            }
-            publish(
-                mutableConnection.value.copy(
-                    state = ConnectionState.VERIFYING_IDENTITY,
-                    installed = true,
-                    versionName = observed.versionName,
-                    versionCode = observed.versionCode,
-                    certificateSha256 = observed.certificateSha256,
-                    detail = "Comparing the signer with the approved LAB pin set.",
-                ),
-            )
-            val trust = trustProvider()
-            val trusted = trust.matches(observed.certificateSha256)
-            if (!trust.provisioned || !trusted) {
-                tearDownClients()
-                val state = if (!trust.provisioned) ConnectionState.UNAUTHORIZED else ConnectionState.CERTIFICATE_MISMATCH
-                publish(
-                    mutableConnection.value.copy(
-                        state = state,
-                        certificateTrusted = false,
-                        callerAuthorization = "REJECTED",
-                        sdkStatus = SdkArtifacts.STATUS,
-                        detail = if (!trust.provisioned) {
-                            "LAB trust has no approved App B certificate. Connection stopped before bind."
-                        } else {
-                            "Signer does not match the approved LAB pin. Connection stopped before bind."
-                        },
-                    ),
-                )
-                return
-            }
-            publish(
-                mutableConnection.value.copy(
-                    state = ConnectionState.CONNECTING,
-                    certificateTrusted = true,
-                    detail = "Binding payment, configuration and entry planes through the genuine SDK.",
-                    sdkStatus = SdkArtifacts.STATUS,
-                ),
-            )
-            tearDownClients()
-            val pins = trust.approvedCertificateSha256
-            val payConfig = PaymentClientConfig(
-                expectedPackage = AppBIdentity.PACKAGE,
-                expectedCertSha256Pins = pins,
-                clientInstanceId = "app-a-${UUID.randomUUID()}",
-            )
-            val payment = PaymentClient(context.applicationContext, payConfig)
-            val configuration = ConfigurationClient(context.applicationContext, payConfig)
-            val entry = EeIpcClient(AndroidEeServiceConnector(context.applicationContext))
-            payment.addDeathListener { onPlaneDied() }
-
-            var paymentUp = false
-            var configurationUp = false
-            var entryUp = false
-            var protocolOk = false
-            var unauthorized = false
-            var timedOut = false
-            var paymentDescriptor: String? = null
-            var configurationDescriptor: String? = null
-            var entryDescriptor: String? = null
-            var serviceInstanceId: String? = null
-            var paymentProtocol: String? = null
-            var entryProtocol: String? = null
-            var paymentGateOpen: Boolean? = null
-            var processorCount: Int? = null
-            var syntheticAvailable: Boolean? = null
-            var productionQualified = false
-            var callerAuthorization = "CERTIFICATE_MATCH"
-
-            publish(mutableConnection.value.copy(state = ConnectionState.NEGOTIATING, detail = "Negotiating protocols on typed clients."))
-            withContext(Dispatchers.IO) {
-                try {
-                    paymentUp = payment.connect()
-                    if (paymentUp) {
-                        paymentClient = payment
-                        val info = payment.getServiceInfo()
-                        paymentProtocol = "DOTROID_PAYMENT_IPC ${info.protocolVersion}"
-                        paymentDescriptor = "IPaymentService"
-                        protocolOk = true
-                        val caps = runCatching { payment.getCapabilities() }.getOrNull()
-                        if (caps != null) {
-                            paymentGateOpen = !caps.paymentsDisabled
-                            processorCount = caps.processors.size
-                            syntheticAvailable = caps.syntheticTestCapabilities.isNotEmpty()
-                            productionQualified = caps.productionQualified
-                        }
-                    }
-                } catch (error: PaymentClientException) {
-                    payment.disconnect()
-                    when {
-                        error.message?.contains("IDENTITY", ignoreCase = true) == true ||
-                            error.javaClass.simpleName.contains("Identity") -> {
-                            unauthorized = true
-                            callerAuthorization = "SERVICE_IDENTITY_MISMATCH"
-                        }
-                        error.javaClass.simpleName.contains("Timeout") -> timedOut = true
-                        error.javaClass.simpleName.contains("Protocol") -> {
-                            protocolOk = false
-                            callerAuthorization = "PROTOCOL_REJECTED"
-                        }
-                        else -> callerAuthorization = error.javaClass.simpleName
-                    }
-                } catch (error: Exception) {
-                    payment.disconnect()
-                    callerAuthorization = error.javaClass.simpleName
-                }
-
-                try {
-                    configurationUp = configuration.connect()
-                    if (configurationUp) {
-                        configurationClient = configuration
-                        configurationDescriptor = "IConfigurationService"
-                    }
-                } catch (error: PaymentClientException) {
-                    configuration.disconnect()
-                    if (error.javaClass.simpleName.contains("Timeout")) timedOut = true
-                } catch (_: Exception) {
-                    configuration.disconnect()
-                }
-
-                try {
-                    val entryResult = entry.connect()
-                    entryUp = entryResult.connected
-                    when (entryResult.state) {
-                        EeConnectionState.AUTH_REJECTED -> {
-                            unauthorized = true
-                            callerAuthorization = "ENTRY_AUTH_REJECTED"
-                        }
-                        EeConnectionState.PROTOCOL_MISMATCH -> protocolOk = false
-                        else -> Unit
-                    }
-                    if (entryUp) {
-                        entryClient = entry
-                        entryDescriptor = "IEEManager"
-                        serviceInstanceId = entry.currentServiceInstanceId()
-                        entryProtocol = "DOTROID_EE_ENTRY_IPC ${entryResult.serviceInfo?.protocolVersion ?: 1}"
-                        protocolOk = protocolOk || entryResult.connected
-                    }
-                } catch (_: Exception) {
-                    entry.disconnect()
-                }
-            }
-
-            val observation = ConnectionObservation(
-                installed = true,
-                trustProvisioned = true,
-                identityMatchesApprovedPin = true,
-                entryBound = entryUp,
-                paymentBound = paymentUp,
-                configurationBound = configurationUp,
-                protocolNegotiated = protocolOk && (paymentUp || entryUp),
-                sdkPresent = SdkArtifacts.PRESENT,
-                bindTimedOut = timedOut && !paymentUp && !configurationUp && !entryUp,
-                unauthorizedByService = unauthorized,
-            )
-            val state = ConnectionDecider.decide(observation)
-            val boundCount = listOf(paymentUp, configurationUp, entryUp).count { it }
-            publish(
-                mutableConnection.value.copy(
-                    state = state,
-                    transportAuthentic = boundCount > 0 && state != ConnectionState.UNAUTHORIZED,
-                    paymentConnected = paymentUp,
-                    configurationConnected = configurationUp,
-                    entryConnected = entryUp,
-                    paymentDescriptor = paymentDescriptor,
-                    configurationDescriptor = configurationDescriptor,
-                    entryDescriptor = entryDescriptor,
-                    paymentProtocol = paymentProtocol,
-                    entryProtocol = entryProtocol,
-                    serviceInstanceId = serviceInstanceId,
-                    paymentGateOpen = paymentGateOpen,
-                    processorCount = processorCount,
-                    syntheticAvailable = syntheticAvailable,
-                    productionQualified = productionQualified,
-                    clientTimeoutNotAuthoritative = timedOut,
-                    callerAuthorization = callerAuthorization,
-                    lastConnectionEpochMs = System.currentTimeMillis(),
-                    sdkStatus = SdkArtifacts.STATUS,
-                    detail = "SDK present. Planes up: $boundCount of 3. payment=$paymentUp configuration=$configurationUp entry=$entryUp.",
-                ),
-            )
+        if (mode == ExecutionMode.DEMO_SIMULATION) {
+            publish(baseSnapshot("DEMO SIMULATION. No Binder connection was opened."))
+            return
+        }
+        trustVerified = false
+        try {
+            connectPlanes(Plane.entries.toSet())
+        } catch (_: GatewayError) {
+            // State and reason are already published on the connection snapshot.
         }
     }
 
@@ -284,12 +109,185 @@ class LabIntegrationGateway(
         }
     }
 
+    /**
+     * Makes sure every plane in [required] is connected, checking each plane on its own and binding
+     * only the missing ones (off the main thread). Throws the typed reason when a plane stays down.
+     */
+    internal suspend fun ensurePlanes(required: Set<Plane>) {
+        if (mode == ExecutionMode.DEMO_SIMULATION || required.isEmpty()) return
+        if (required.all { supervisor.isConnected(it) }) return
+        try {
+            connectPlanes(required)
+        } catch (error: GatewayError) {
+            throw error
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            throw SdkErrorMapper.map(required.first(), error)
+        }
+        val down = required.firstOrNull { !supervisor.isConnected(it) } ?: return
+        throw supervisor.lastError(down) ?: GatewayError.PlaneNotConnected(down)
+    }
+
+    private suspend fun connectPlanes(planes: Set<Plane>) {
+        mutex.withLock {
+            if (!trustVerified) verifyTrustLocked()
+            val missing = planes.filterNot { supervisor.isConnected(it) }
+            if (missing.isEmpty()) return
+            publish(
+                mutableConnection.value.copy(
+                    state = ConnectionState.CONNECTING,
+                    certificateTrusted = true,
+                    detail = "Binding ${missing.joinToString()} through the genuine SDK.",
+                    sdkStatus = SdkArtifacts.STATUS,
+                ),
+            )
+            for (plane in missing) {
+                if (supervisor.link(plane) == null) supervisor.register(factory.create(plane, approvedPins))
+            }
+            publish(mutableConnection.value.copy(state = ConnectionState.NEGOTIATING, detail = "Negotiating protocols on typed clients."))
+            val failures = supervisor.connect(missing)
+            publishPlaneSummaryLocked(failures)
+        }
+    }
+
+    private suspend fun verifyTrustLocked() {
+        publish(mutableConnection.value.copy(state = ConnectionState.DISCOVERING, detail = "Checking package installation."))
+        val observed = withContext(ioDispatcher) { inspector.inspect(AppBIdentity.PACKAGE) }
+        if (!observed.installed) {
+            tearDownClients()
+            publish(
+                baseSnapshot("App B package ${AppBIdentity.PACKAGE} is not installed.").copy(
+                    state = ConnectionState.NOT_INSTALLED,
+                    installed = false,
+                ),
+            )
+            throw GatewayError.ServiceUnavailable(null, "App B package ${AppBIdentity.PACKAGE} is not installed.")
+        }
+        publish(
+            mutableConnection.value.copy(
+                state = ConnectionState.VERIFYING_IDENTITY,
+                installed = true,
+                versionName = observed.versionName,
+                versionCode = observed.versionCode,
+                certificateSha256 = observed.certificateSha256,
+                detail = "Comparing the signer with the approved LAB pin set.",
+            ),
+        )
+        val trust = trustProvider()
+        val trusted = trust.matches(observed.certificateSha256)
+        if (!trust.provisioned || !trusted) {
+            tearDownClients()
+            val state = if (!trust.provisioned) ConnectionState.UNAUTHORIZED else ConnectionState.CERTIFICATE_MISMATCH
+            val detail = if (!trust.provisioned) {
+                "LAB trust has no approved App B certificate. Connection stopped before bind."
+            } else {
+                "Signer does not match the approved LAB pin. Connection stopped before bind."
+            }
+            publish(
+                mutableConnection.value.copy(
+                    state = state,
+                    certificateTrusted = false,
+                    callerAuthorization = "REJECTED",
+                    sdkStatus = SdkArtifacts.STATUS,
+                    detail = detail,
+                ),
+            )
+            throw GatewayError.ServiceIdentityMismatch(null, detail)
+        }
+        approvedPins = trust.approvedCertificateSha256
+        trustVerified = true
+    }
+
+    private suspend fun publishPlaneSummaryLocked(failures: Map<Plane, GatewayError>) {
+        val paymentUp = supervisor.isConnected(Plane.PAYMENT)
+        val configurationUp = supervisor.isConnected(Plane.CONFIGURATION)
+        val entryUp = supervisor.isConnected(Plane.ENTRY)
+        var unauthorized = false
+        var protocolRejected = false
+        var callerAuthorization = "CERTIFICATE_MATCH"
+        for ((plane, error) in failures) {
+            when (error) {
+                is GatewayError.ServiceIdentityMismatch -> {
+                    unauthorized = true
+                    callerAuthorization = if (plane == Plane.ENTRY) "ENTRY_AUTH_REJECTED" else "SERVICE_IDENTITY_MISMATCH"
+                }
+                is GatewayError.ProtocolMismatch -> {
+                    protocolRejected = true
+                    if (!unauthorized) callerAuthorization = "PROTOCOL_REJECTED"
+                }
+                else -> Unit
+            }
+        }
+        val timedOut = failures.values.any { it is GatewayError.BindTimeout }
+        var snapshot = mutableConnection.value
+        val payment = (supervisor.link(Plane.PAYMENT) as? SdkPaymentLink)?.client
+        if (paymentUp && payment != null) {
+            withContext(ioDispatcher) {
+                runCatching { payment.getServiceInfo() }.getOrNull()?.let { info ->
+                    snapshot = snapshot.copy(
+                        paymentProtocol = "DOTROID_PAYMENT_IPC ${info.protocolVersion}",
+                        paymentDescriptor = "IPaymentService",
+                    )
+                }
+                runCatching { payment.getCapabilities() }.getOrNull()?.let { caps ->
+                    snapshot = snapshot.copy(
+                        paymentGateOpen = !caps.paymentsDisabled,
+                        processorCount = caps.processors.size,
+                        syntheticAvailable = caps.syntheticTestCapabilities.isNotEmpty(),
+                        productionQualified = caps.productionQualified,
+                    )
+                }
+            }
+        }
+        val entryLink = supervisor.link(Plane.ENTRY) as? SdkEntryLink
+        if (entryUp && entryLink != null) {
+            snapshot = snapshot.copy(
+                entryDescriptor = "IEEManager",
+                serviceInstanceId = entryLink.client.currentServiceInstanceId(),
+                entryProtocol = "DOTROID_EE_ENTRY_IPC ${entryLink.lastConnectResult?.serviceInfo?.protocolVersion ?: 1}",
+            )
+        }
+        if (configurationUp) snapshot = snapshot.copy(configurationDescriptor = "IConfigurationService")
+        val observation = ConnectionObservation(
+            installed = true,
+            trustProvisioned = true,
+            identityMatchesApprovedPin = true,
+            entryBound = entryUp,
+            paymentBound = paymentUp,
+            configurationBound = configurationUp,
+            protocolNegotiated = !protocolRejected && (paymentUp || entryUp),
+            sdkPresent = SdkArtifacts.PRESENT,
+            bindTimedOut = timedOut && !paymentUp && !configurationUp && !entryUp,
+            unauthorizedByService = unauthorized,
+        )
+        val state = ConnectionDecider.decide(observation)
+        val boundCount = listOf(paymentUp, configurationUp, entryUp).count { it }
+        val failureText = failures.entries.joinToString { "${it.key}=${it.value.code}" }
+        publish(
+            snapshot.copy(
+                state = state,
+                transportAuthentic = boundCount > 0 && state != ConnectionState.UNAUTHORIZED,
+                paymentConnected = paymentUp,
+                configurationConnected = configurationUp,
+                entryConnected = entryUp,
+                clientTimeoutNotAuthoritative = timedOut,
+                callerAuthorization = callerAuthorization,
+                lastConnectionEpochMs = System.currentTimeMillis(),
+                sdkStatus = SdkArtifacts.STATUS,
+                detail = "SDK present. Planes up: $boundCount of 3. payment=$paymentUp configuration=$configurationUp entry=$entryUp." +
+                    if (failureText.isNotEmpty()) " Failures: $failureText." else "",
+            ),
+        )
+    }
+
     override suspend fun invoke(method: PublicMethodRecord, fields: Map<String, String>): InvocationResult =
-        withContext(Dispatchers.IO) {
-            ensureConnectedForInvoke()
+        withContext(ioDispatcher) {
             val started = System.currentTimeMillis()
             val safe = Redactor.sanitize(fields)
+            val plane = planeFor(method.interfaceName)
             val result = try {
+                plane?.let { ensurePlanes(setOf(it)) }
                 when {
                     method.interfaceName == "IPaymentService" -> invokePayment(method.methodName, fields)
                     method.interfaceName == "IConfigurationService" -> invokeConfiguration(method.methodName, fields)
@@ -323,30 +321,15 @@ class LabIntegrationGateway(
                             sanitized = safe,
                         )
                 }
-            } catch (error: PaymentClientException) {
-                InvocationResult(
-                    authoritative = true,
-                    category = "FAIL",
-                    errorCode = error.javaClass.simpleName,
-                    message = error.message ?: error.toString(),
-                    durationMs = 0,
-                    sanitized = safe + mapOf("resultCategory" to "FAIL"),
-                )
+            } catch (cancel: CancellationException) {
+                throw cancel
             } catch (error: Exception) {
-                InvocationResult(
-                    authoritative = false,
-                    category = "FAIL",
-                    errorCode = error.javaClass.simpleName,
-                    message = error.message ?: error.toString(),
-                    durationMs = 0,
-                    sanitized = safe + mapOf("resultCategory" to "FAIL"),
-                )
+                failure(SdkErrorMapper.map(plane ?: Plane.PAYMENT, error), safe)
             }
             finish(method.interfaceName, method.methodName, safe, result, started)
         }
 
-    override suspend fun submit(draft: TransactionDraft): InvocationResult = withContext(Dispatchers.IO) {
-        ensureConnectedForInvoke()
+    override suspend fun submit(draft: TransactionDraft): InvocationResult = withContext(ioDispatcher) {
         val started = System.currentTimeMillis()
         val request = PaymentTransactionRequest(
             requestId = draft.requestId,
@@ -376,8 +359,22 @@ class LabIntegrationGateway(
             ),
         )
         val result = try {
-            val payment = requirePayment()
-            val submitted = payment.submit(request) { event ->
+            ensurePlanes(setOf(Plane.PAYMENT))
+            sendSubmit(requirePayment(), request, safe)
+        } catch (error: GatewayError) {
+            // Raised before the Binder submit transaction was issued.
+            notSent(error, safe)
+        }
+        finish("IPaymentService", "submitTransaction", safe, result, started)
+    }
+
+    private fun sendSubmit(
+        payment: PaymentClient,
+        request: PaymentTransactionRequest,
+        safe: Map<String, String>,
+    ): InvocationResult {
+        val submitted = try {
+            payment.submit(request) { event ->
                 scope.launch {
                     val diagnostic = IpcDiagnostic(
                         invocationId = UUID.randomUUID().toString(),
@@ -391,11 +388,11 @@ class LabIntegrationGateway(
                         connectionState = mutableConnection.value.state.name,
                         resultCategory = "EVENT",
                         errorCode = event.eventType,
-                        sanitizedRequest = mapOf("requestId" to (event.requestId ?: "")),
+                        sanitizedRequest = mapOf("requestId" to event.requestId),
                         sanitizedResponse = Redactor.sanitize(
                             mapOf(
                                 "eventType" to event.eventType,
-                                "status" to (event.status ?: ""),
+                                "status" to event.status,
                                 "sequence" to event.eventSequence.toString(),
                             ),
                         ),
@@ -406,106 +403,138 @@ class LabIntegrationGateway(
                     mutableEvents.tryEmit(diagnostic)
                 }
             }
-            val category = when (submitted.resultCode) {
-                "ACCEPTED", "DUPLICATE" -> "PASS"
-                "REJECTED" -> if (submitted.error?.code == PaymentErrorCodes.PAYMENTS_DISABLED) {
-                    "BLOCKED"
-                } else {
-                    "FAIL"
-                }
-                "CONFLICT" -> "FAIL"
-                else -> "FAIL"
-            }
-            val errorCode = submitted.error?.category
-                ?: submitted.error?.code?.toString()
-                ?: submitted.resultCode
-            InvocationResult(
-                authoritative = true,
-                category = category,
-                errorCode = errorCode,
-                message = buildString {
-                    append("resultCode=${submitted.resultCode}")
-                    append(" status=${submitted.status}")
-                    append(" launchRequired=${submitted.launchRequired}")
-                    submitted.error?.message?.let { append(" error=$it") }
-                    if (submitted.error?.code == PaymentErrorCodes.PAYMENTS_DISABLED) {
-                        append(" APP_B_EXTERNAL_LAB_EXECUTION_REQUIRED")
-                    }
-                },
-                durationMs = 0,
-                sanitized = safe + Redactor.sanitize(
-                    mapOf(
-                        "resultCode" to submitted.resultCode,
-                        "status" to (submitted.status ?: ""),
-                        "transactionId" to (submitted.transactionId ?: ""),
-                        "launchRequired" to submitted.launchRequired.toString(),
-                        "idempotentReplay" to submitted.idempotentReplay.toString(),
-                        "outcome" to (submitted.status ?: submitted.resultCode),
-                        "resultCategory" to category,
-                    ),
-                ),
-            )
-        } catch (error: PaymentClientException) {
-            InvocationResult(
-                authoritative = true,
-                category = "FAIL",
-                errorCode = error.javaClass.simpleName,
-                message = error.message ?: error.toString(),
-                durationMs = 0,
-                sanitized = safe + mapOf("resultCategory" to "FAIL", "outcome" to "NOT_SUBMITTED"),
-            )
         } catch (error: Exception) {
-            InvocationResult(
+            val (disposition, typed) = SdkErrorMapper.mapSubmitFailure(request.requestId, error)
+            if (disposition == SubmitDisposition.NOT_SENT) return notSent(typed, safe)
+            return InvocationResult(
                 authoritative = false,
-                category = "FAIL",
-                errorCode = error.javaClass.simpleName,
-                message = error.message ?: error.toString(),
+                category = "UNKNOWN",
+                errorCode = typed.code,
+                message = typed.message ?: typed.code,
                 durationMs = 0,
-                sanitized = safe + mapOf("resultCategory" to "FAIL", "outcome" to "NOT_SUBMITTED"),
+                sanitized = safe + mapOf("resultCategory" to "UNKNOWN", "outcome" to "UNKNOWN_OUTCOME", "errorCode" to typed.code),
+                error = typed,
+                submitDisposition = SubmitDisposition.OUTCOME_UNKNOWN,
             )
         }
-        finish("IPaymentService", "submitTransaction", safe, result, started)
+        val disposition = when (submitted.resultCode) {
+            "ACCEPTED" -> SubmitDisposition.ACCEPTED
+            "DUPLICATE" -> SubmitDisposition.DUPLICATE
+            "REJECTED" -> SubmitDisposition.REJECTED_BY_SERVICE
+            "CONFLICT" -> SubmitDisposition.CONFLICT
+            else -> SubmitDisposition.OUTCOME_UNKNOWN
+        }
+        val category = when (disposition) {
+            SubmitDisposition.ACCEPTED, SubmitDisposition.DUPLICATE -> "PASS"
+            SubmitDisposition.REJECTED_BY_SERVICE ->
+                if (submitted.error?.code == PaymentErrorCodes.PAYMENTS_DISABLED) "BLOCKED" else "FAIL"
+            SubmitDisposition.OUTCOME_UNKNOWN -> "UNKNOWN"
+            else -> "FAIL"
+        }
+        val outcome = when (disposition) {
+            SubmitDisposition.REJECTED_BY_SERVICE -> "NOT_SUBMITTED"
+            SubmitDisposition.OUTCOME_UNKNOWN -> "UNKNOWN_OUTCOME"
+            SubmitDisposition.CONFLICT -> "CONFLICT"
+            else -> submitted.status ?: submitted.resultCode
+        }
+        val errorCode = submitted.error?.category
+            ?: submitted.error?.code?.toString()
+            ?: submitted.resultCode
+        return InvocationResult(
+            authoritative = true,
+            category = category,
+            errorCode = errorCode,
+            message = buildString {
+                append("resultCode=${submitted.resultCode}")
+                append(" status=${submitted.status}")
+                append(" launchRequired=${submitted.launchRequired}")
+                submitted.error?.message?.let { append(" error=$it") }
+                if (submitted.error?.code == PaymentErrorCodes.PAYMENTS_DISABLED) {
+                    append(" APP_B_EXTERNAL_LAB_EXECUTION_REQUIRED")
+                }
+            },
+            durationMs = 0,
+            sanitized = safe + Redactor.sanitize(
+                mapOf(
+                    "resultCode" to submitted.resultCode,
+                    "status" to (submitted.status ?: ""),
+                    "transactionId" to (submitted.transactionId ?: ""),
+                    "launchRequired" to submitted.launchRequired.toString(),
+                    "idempotentReplay" to submitted.idempotentReplay.toString(),
+                    "outcome" to outcome,
+                    "resultCategory" to category,
+                ),
+            ),
+            submitDisposition = disposition,
+        )
     }
 
-    override suspend fun queryStatus(requestId: String): InvocationResult = withContext(Dispatchers.IO) {
-        ensureConnectedForInvoke()
+    private fun notSent(error: GatewayError, safe: Map<String, String>) = InvocationResult(
+        authoritative = false,
+        category = "FAIL",
+        errorCode = error.code,
+        message = "${error.message} Nothing was sent to App B.",
+        durationMs = 0,
+        sanitized = safe + mapOf("resultCategory" to "FAIL", "outcome" to "NOT_SUBMITTED", "errorCode" to error.code),
+        error = error,
+        submitDisposition = SubmitDisposition.NOT_SENT,
+    )
+
+    private fun failure(error: GatewayError, safe: Map<String, String>) = InvocationResult(
+        authoritative = false,
+        category = "FAIL",
+        errorCode = error.code,
+        message = error.message ?: error.code,
+        durationMs = 0,
+        sanitized = safe + mapOf("resultCategory" to "FAIL", "errorCode" to error.code),
+        error = error,
+    )
+
+    override suspend fun queryStatus(requestId: String): InvocationResult = withContext(ioDispatcher) {
         val started = System.currentTimeMillis()
         val safe = mapOf("requestId" to requestId)
         val result = try {
+            ensurePlanes(setOf(Plane.PAYMENT))
             val snapshot = requirePayment().getStatus(requestId)
+            val observation = PaymentStatusObservation(
+                status = snapshot.status,
+                submissionCertainty = snapshot.submissionCertainty,
+                enquiryRequired = snapshot.enquiryRequired,
+                errorCode = snapshot.error?.code,
+            )
+            val category = if (snapshot.error == null) "PASS" else "FAIL"
             InvocationResult(
                 authoritative = true,
-                category = "PASS",
-                errorCode = snapshot.status,
-                message = "status=${snapshot.status} terminal=${snapshot.submissionCertainty}",
+                category = category,
+                errorCode = snapshot.error?.category ?: snapshot.status,
+                message = "status=${snapshot.status} certainty=${snapshot.submissionCertainty} " +
+                    "enquiryRequired=${snapshot.enquiryRequired}" +
+                    (snapshot.error?.let { " error=${it.category}" } ?: ""),
                 durationMs = 0,
                 sanitized = Redactor.sanitize(
                     mapOf(
                         "requestId" to requestId,
-                        "status" to (snapshot.status ?: ""),
-                        "transactionId" to (snapshot.transactionId ?: ""),
-                        "resultCategory" to "PASS",
+                        "status" to snapshot.status,
+                        "transactionId" to snapshot.transactionId,
+                        "submissionCertainty" to snapshot.submissionCertainty,
+                        "resultCategory" to category,
                     ),
                 ),
+                paymentStatus = observation,
             )
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (error: Exception) {
-            InvocationResult(
-                authoritative = true,
-                category = "FAIL",
-                errorCode = error.javaClass.simpleName,
-                message = error.message ?: error.toString(),
-                durationMs = 0,
-                sanitized = safe + mapOf("resultCategory" to "FAIL"),
-            )
+            failure(SdkErrorMapper.map(Plane.PAYMENT, error), safe)
         }
         finish("IPaymentService", "getTransactionStatus", safe, result, started)
     }
 
-    override suspend fun cancel(requestId: String): InvocationResult = withContext(Dispatchers.IO) {
-        ensureConnectedForInvoke()
+    override suspend fun cancel(requestId: String): InvocationResult = withContext(ioDispatcher) {
         val started = System.currentTimeMillis()
         val safe = mapOf("requestId" to requestId)
         val result = try {
+            ensurePlanes(setOf(Plane.PAYMENT))
             val op = requirePayment().cancel(requestId, "lab_cancel")
             InvocationResult(
                 authoritative = true,
@@ -515,22 +544,16 @@ class LabIntegrationGateway(
                 durationMs = 0,
                 sanitized = safe + mapOf("success" to op.success.toString(), "resultCategory" to if (op.success) "PASS" else "FAIL"),
             )
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (error: Exception) {
-            InvocationResult(
-                authoritative = true,
-                category = "FAIL",
-                errorCode = error.javaClass.simpleName,
-                message = error.message ?: error.toString(),
-                durationMs = 0,
-                sanitized = safe + mapOf("resultCategory" to "FAIL"),
-            )
+            failure(SdkErrorMapper.map(Plane.PAYMENT, error), safe)
         }
         finish("IPaymentService", "cancelTransaction", safe, result, started)
     }
 
     override suspend fun replay(afterSequenceExclusive: Long, maxEvents: Int): InvocationResult =
-        withContext(Dispatchers.IO) {
-            ensureConnectedForInvoke()
+        withContext(ioDispatcher) {
             val started = System.currentTimeMillis()
             val requestId = mutableLast.value["IPaymentService.submitTransaction"]?.sanitized?.get("requestId")
                 ?: ""
@@ -556,6 +579,7 @@ class LabIntegrationGateway(
                 )
             }
             val result = try {
+                ensurePlanes(setOf(Plane.PAYMENT))
                 val page = requirePayment().replayEvents(requestId, afterSequenceExclusive, maxEvents)
                 InvocationResult(
                     authoritative = true,
@@ -569,22 +593,17 @@ class LabIntegrationGateway(
                         "resultCategory" to "PASS",
                     ),
                 )
+            } catch (cancel: CancellationException) {
+                throw cancel
             } catch (error: Exception) {
-                InvocationResult(
-                    authoritative = true,
-                    category = "FAIL",
-                    errorCode = error.javaClass.simpleName,
-                    message = error.message ?: error.toString(),
-                    durationMs = 0,
-                    sanitized = safe + mapOf("resultCategory" to "FAIL"),
-                )
+                failure(SdkErrorMapper.map(Plane.PAYMENT, error), safe)
             }
             finish("IPaymentService", "replayEvents", safe, result, started)
         }
 
-    override suspend fun launchProductUi(surface: String): ExternalLaunchResult = withContext(Dispatchers.IO) {
+    override suspend fun launchProductUi(surface: String): ExternalLaunchResult = withContext(ioDispatcher) {
         try {
-            ensureConnectedForInvoke()
+            ensurePlanes(setOf(Plane.PAYMENT))
             val descriptor = requirePayment().createProductUiLaunchDescriptor(surface)
             if (descriptor.launchToken.isBlank()) {
                 return@withContext ExternalLaunchResult(
@@ -595,8 +614,11 @@ class LabIntegrationGateway(
             val intent = descriptor.toProductUiIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
             ExternalLaunchResult(true, "$surface launched with engine-issued token. Token value not logged.")
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (error: Exception) {
-            ExternalLaunchResult(false, "$surface launch failed: ${error.message}")
+            val typed = SdkErrorMapper.map(Plane.PAYMENT, error)
+            ExternalLaunchResult(false, "$surface launch failed: ${typed.code} ${typed.message}")
         }
     }
 
@@ -639,16 +661,16 @@ class LabIntegrationGateway(
                     mapOf("success" to neg.success.toString(), "selected" to neg.negotiatedProtocolVersion.toString()),
                 )
             }
-            "submitTransaction" -> error("Use gateway.submit(TransactionDraft) for typed submit.")
+            "submitTransaction" -> throw GatewayError.InvalidArgument("Use gateway.submit(TransactionDraft) for typed submit.")
             "getTransactionStatus" -> {
                 val requestId = fields["requestId"].orEmpty()
-                if (requestId.isBlank()) error("requestId required")
+                if (requestId.isBlank()) throw GatewayError.InvalidArgument("requestId required")
                 val snapshot = payment.getStatus(requestId)
                 ok(snapshot.status ?: "UNKNOWN", mapOf("status" to (snapshot.status ?: ""), "terminal" to snapshot.submissionCertainty.toString()))
             }
             "cancelTransaction" -> {
                 val requestId = fields["requestId"].orEmpty()
-                if (requestId.isBlank()) error("requestId required")
+                if (requestId.isBlank()) throw GatewayError.InvalidArgument("requestId required")
                 val op = payment.cancel(requestId, fields["reason"] ?: "lab_cancel")
                 ok("success=${op.success}", mapOf("success" to op.success.toString()))
             }
@@ -659,13 +681,13 @@ class LabIntegrationGateway(
             }
             "unregisterTransactionListener" -> {
                 val listenerId = fields["listenerId"].orEmpty()
-                if (listenerId.isBlank()) error("listenerId required")
+                if (listenerId.isBlank()) throw GatewayError.InvalidArgument("listenerId required")
                 val op = payment.unregisterListener(listenerId)
                 ok("success=${op.success}", mapOf("success" to op.success.toString()))
             }
             "replayEvents" -> {
                 val requestId = fields["requestId"].orEmpty()
-                if (requestId.isBlank()) error("requestId required")
+                if (requestId.isBlank()) throw GatewayError.InvalidArgument("requestId required")
                 val after = fields["afterSequenceExclusive"]?.toLongOrNull() ?: 0L
                 val max = fields["maxEvents"]?.toIntOrNull() ?: 50
                 val page = payment.replayEvents(requestId, after, max)
@@ -673,7 +695,7 @@ class LabIntegrationGateway(
             }
             "createPaymentLaunchDescriptor" -> {
                 val requestId = fields["requestId"].orEmpty()
-                if (requestId.isBlank()) error("requestId required")
+                if (requestId.isBlank()) throw GatewayError.InvalidArgument("requestId required")
                 val descriptor = payment.createLaunchDescriptor(requestId)
                 ok(
                     "tokenBlank=${descriptor.launchToken.isBlank()} action=${descriptor.activityAction}",
@@ -814,7 +836,7 @@ class LabIntegrationGateway(
             }
             interfaceName == "IEEManager" && methodName == "getAdapterInfo" -> {
                 val adapterId = fields["adapterId"].orEmpty()
-                if (adapterId.isBlank()) error("adapterId required")
+                if (adapterId.isBlank()) throw GatewayError.InvalidArgument("adapterId required")
                 val discovery = entry.discoverAdapters()
                 val match = discovery.adapters.firstOrNull { it.adapterId == adapterId }
                 if (match == null) {
@@ -826,7 +848,7 @@ class LabIntegrationGateway(
             interfaceName == "IEEManager" && methodName == "openEntrySession" -> {
                 val adapterId = fields["adapterId"]
                     ?: entry.discoverAdapters().adapters.firstOrNull { it.available }?.adapterId
-                    ?: error("No available adapter")
+                    ?: throw GatewayError.InvalidArgument("No available adapter")
                 val opened = entry.openEntrySession(
                     adapterId = adapterId,
                     preferredTechnologies = technologiesFrom(fields),
@@ -851,12 +873,12 @@ class LabIntegrationGateway(
                 }
             }
             interfaceName == "IEEManager" && methodName == "querySession" -> {
-                val sessionId = fields["sessionId"] ?: activeEntrySessionId ?: error("sessionId required")
+                val sessionId = fields["sessionId"] ?: activeEntrySessionId ?: throw GatewayError.InvalidArgument("sessionId required")
                 val queried = entry.querySession(sessionId, fields["expectedServiceInstanceId"] ?: activeEntryServiceInstanceId)
                 ok("success=${queried.success}", mapOf("success" to queried.success.toString()))
             }
             interfaceName == "IEEManager" && methodName == "closeEntrySession" -> {
-                val sessionId = fields["sessionId"] ?: activeEntrySessionId ?: error("sessionId required")
+                val sessionId = fields["sessionId"] ?: activeEntrySessionId ?: throw GatewayError.InvalidArgument("sessionId required")
                 val closed = entry.closeSession(sessionId, fields["reason"] ?: "lab_close")
                 activeEntrySession = null
                 activeEntrySessionId = null
@@ -871,13 +893,13 @@ class LabIntegrationGateway(
                 ok("success=${outcome.success}", mapOf("success" to outcome.success.toString()))
             }
             interfaceName == "IEEManager" && methodName == "resolveUnknownOutcome" -> {
-                val sessionId = fields["sessionId"] ?: activeEntrySessionId ?: error("sessionId required")
+                val sessionId = fields["sessionId"] ?: activeEntrySessionId ?: throw GatewayError.InvalidArgument("sessionId required")
                 val outcome = entry.resolveUnknownOutcome(sessionId, fields["resolutionNote"] ?: "lab_resolve")
                 ok("success=${outcome.success}", mapOf("success" to outcome.success.toString()))
             }
             interfaceName == "IEntrySession" -> {
                 val session = activeEntrySession
-                    ?: error("No active entry session. Execute IEEManager.openEntrySession first.")
+                    ?: throw GatewayError.InvalidArgument("No active entry session. Execute IEEManager.openEntrySession first.")
                 when (methodName) {
                     "getSessionId" -> ok(session.sessionId)
                     "getOperationId" -> ok(session.operationId)
@@ -940,22 +962,24 @@ class LabIntegrationGateway(
         sanitized = Redactor.sanitize(sanitized + mapOf("resultCategory" to "PASS")),
     )
 
-    private suspend fun ensureConnectedForInvoke() {
-        if (mode == ExecutionMode.DEMO_SIMULATION) return
-        if (paymentClient?.isConnected() == true || configurationClient != null || entryClient?.state() == EeConnectionState.CONNECTED) {
-            return
-        }
-        connect()
+    private fun planeFor(interfaceName: String): Plane? = when (interfaceName) {
+        "IPaymentService" -> Plane.PAYMENT
+        "IConfigurationService" -> Plane.CONFIGURATION
+        "IEEManager", "IEntrySession" -> Plane.ENTRY
+        else -> null
     }
 
     private fun requirePayment(): PaymentClient =
-        paymentClient?.takeIf { it.isConnected() } ?: error("Payment plane is not connected.")
+        (supervisor.link(Plane.PAYMENT) as? SdkPaymentLink)?.client?.takeIf { it.isConnected() }
+            ?: throw GatewayError.PlaneNotConnected(Plane.PAYMENT)
 
     private fun requireConfiguration(): ConfigurationClient =
-        configurationClient ?: error("Configuration plane is not connected.")
+        (supervisor.link(Plane.CONFIGURATION) as? SdkConfigurationLink)?.client?.takeIf { it.isConnected() }
+            ?: throw GatewayError.PlaneNotConnected(Plane.CONFIGURATION)
 
     private fun requireEntry(): EeIpcClient =
-        entryClient ?: error("Entry plane is not connected.")
+        (supervisor.link(Plane.ENTRY) as? SdkEntryLink)?.client?.takeIf { supervisor.isConnected(Plane.ENTRY) }
+            ?: throw GatewayError.PlaneNotConnected(Plane.ENTRY)
 
     private suspend fun finish(
         interfaceName: String,
@@ -987,42 +1011,56 @@ class LabIntegrationGateway(
         mutableEvents.tryEmit(diagnostic)
         mutableLast.value = mutableLast.value + ("$interfaceName.$methodName" to timed)
         if (timed.authoritative) {
-            publish(mutableConnection.value.copy(lastSuccessfulCallEpochMs = finished))
+            mutableConnection.update { it.copy(lastSuccessfulCallEpochMs = finished) }
         }
         return timed
     }
 
-    private fun onPlaneDied() {
-        scope.launch {
-            mutex.withLock {
-                publish(
-                    mutableConnection.value.copy(
-                        state = ConnectionState.DISCONNECTED,
-                        transportAuthentic = false,
-                        paymentConnected = false,
-                        configurationConnected = false,
-                        entryConnected = false,
-                        detail = "Binder death or disconnect. No replacement financial request was created.",
-                    ),
-                )
-            }
-        }
+    private fun applyLinks(
+        snapshot: ConnectionSnapshot,
+        links: Map<Plane, PlaneLinkState>,
+        driveState: Boolean = true,
+    ): ConnectionSnapshot {
+        if (snapshot.planeLinks == links) return snapshot
+        val paymentUp = links[Plane.PAYMENT] == PlaneLinkState.CONNECTED
+        val configurationUp = links[Plane.CONFIGURATION] == PlaneLinkState.CONNECTED
+        val entryUp = links[Plane.ENTRY] == PlaneLinkState.CONNECTED
+        val reconnecting = links.filterValues { it == PlaneLinkState.RECONNECTING }.keys
+        val linkDriven = driveState && trustVerified && snapshot.state in LINK_DRIVEN_STATES
+        val upCount = listOf(paymentUp, configurationUp, entryUp).count { it }
+        return snapshot.copy(
+            planeLinks = links,
+            paymentConnected = paymentUp,
+            configurationConnected = configurationUp,
+            entryConnected = entryUp,
+            transportAuthentic = if (linkDriven) upCount > 0 else snapshot.transportAuthentic,
+            state = if (!linkDriven) {
+                snapshot.state
+            } else {
+                when (upCount) {
+                    3 -> ConnectionState.CONNECTED
+                    0 -> ConnectionState.DISCONNECTED
+                    else -> ConnectionState.PARTIALLY_CONNECTED
+                }
+            },
+            detail = if (linkDriven && reconnecting.isNotEmpty()) {
+                "Reconnecting ${reconnecting.joinToString()}. No financial request is resent on reconnect."
+            } else {
+                snapshot.detail
+            },
+        )
     }
 
     private fun tearDownClients() {
-        runCatching { paymentClient?.disconnect() }
-        runCatching { configurationClient?.disconnect() }
-        runCatching { entryClient?.disconnect() }
-        paymentClient = null
-        configurationClient = null
-        entryClient = null
+        trustVerified = false
+        supervisor.disconnectAll()
         activeEntrySessionId = null
         activeEntryServiceInstanceId = null
         activeEntrySession = null
     }
 
     private fun publish(snapshot: ConnectionSnapshot) {
-        mutableConnection.value = snapshot
+        mutableConnection.value = applyLinks(snapshot.copy(planeLinks = emptyMap()), supervisor.states.value, driveState = false)
     }
 
     private fun baseSnapshot(detail: String) = ConnectionSnapshot(
@@ -1032,6 +1070,15 @@ class LabIntegrationGateway(
         sdkStatus = if (SdkArtifacts.PRESENT) SdkArtifacts.STATUS else "ARTIFACT_MISSING",
         productionQualified = false,
     )
+
+    private companion object {
+        val LINK_DRIVEN_STATES = setOf(
+            ConnectionState.CONNECTED,
+            ConnectionState.PARTIALLY_CONNECTED,
+            ConnectionState.DISCONNECTED,
+            ConnectionState.SERVICE_UNAVAILABLE,
+        )
+    }
 }
 
 object ExternalLauncher {
