@@ -1,0 +1,284 @@
+package com.dotroid.ee.integrationlab.model
+
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.Properties
+
+/** How a typed submit call ended, from App A's point of view. */
+enum class SubmitDisposition {
+    /** The Binder submit call was never issued (plane down before send). Nothing reached App B. */
+    NOT_SENT,
+    ACCEPTED,
+    DUPLICATE,
+    /** App B answered REJECTED before accepting the request. */
+    REJECTED_BY_SERVICE,
+    CONFLICT,
+    /** The call may have reached App B but no definitive answer arrived (Binder failure, timeout, lost response). */
+    OUTCOME_UNKNOWN,
+}
+
+/** Payment-plane status fields relevant to resolution. No card data. */
+data class PaymentStatusObservation(
+    val status: String,
+    val submissionCertainty: String,
+    val enquiryRequired: Boolean,
+    val errorCode: Int?,
+)
+
+enum class StatusVerdict {
+    TERMINAL,
+    IN_PROGRESS,
+    UNKNOWN,
+    NOT_FOUND,
+    QUERY_REJECTED,
+}
+
+object StatusClassifier {
+    const val ERROR_NOT_FOUND = 2006
+    private val terminalStatuses = setOf("APPROVED", "DECLINED", "CANCELLED", "FAILED")
+    private val inProgressStatuses = setOf("RECEIVED", "ACCEPTED", "WAITING_FOR_CARD", "PROCESSING")
+    private val uncertainCertainties = setOf("UNKNOWN", "SUBMISSION_IN_PROGRESS")
+
+    fun classify(observation: PaymentStatusObservation): StatusVerdict {
+        val error = observation.errorCode
+        if (error == ERROR_NOT_FOUND) return StatusVerdict.NOT_FOUND
+        if (error != null && error != 0) return StatusVerdict.QUERY_REJECTED
+        if (observation.enquiryRequired ||
+            observation.status == "UNKNOWN_OUTCOME" ||
+            observation.submissionCertainty in uncertainCertainties
+        ) {
+            return StatusVerdict.UNKNOWN
+        }
+        if (observation.status in terminalStatuses) return StatusVerdict.TERMINAL
+        if (observation.status in inProgressStatuses) return StatusVerdict.IN_PROGRESS
+        return StatusVerdict.UNKNOWN
+    }
+}
+
+enum class RequestPhase {
+    /** Nothing that could have reached App B has been sent for this requestId. */
+    READY,
+    /** Persisted immediately before the Binder submit call. Found on restart ⇒ outcome unknown. */
+    SUBMITTING,
+    ACCEPTED,
+    UNRESOLVED,
+    RESOLVED_TERMINAL,
+    CONFIRMED_NOT_SUBMITTED,
+    ;
+
+    val rotationAllowed: Boolean get() = this == READY || this == RESOLVED_TERMINAL || this == CONFIRMED_NOT_SUBMITTED
+    val mayHaveReachedService: Boolean get() = this == SUBMITTING || this == ACCEPTED || this == UNRESOLVED
+}
+
+/** Durable in-progress request reference. Identifiers and a payload fingerprint only. */
+data class PendingRequestRecord(
+    val requestId: String,
+    val correlationId: String,
+    val phase: RequestPhase,
+    val fingerprint: String? = null,
+    val phaseBeforeSubmit: RequestPhase? = null,
+    val attempts: Int = 0,
+    val lastVerdict: String? = null,
+    val updatedEpochMs: Long = 0L,
+) {
+    fun toProperties(): Properties = Properties().apply {
+        setProperty("requestId", requestId)
+        setProperty("correlationId", correlationId)
+        setProperty("phase", phase.name)
+        fingerprint?.let { setProperty("fingerprint", it) }
+        phaseBeforeSubmit?.let { setProperty("phaseBeforeSubmit", it.name) }
+        setProperty("attempts", attempts.toString())
+        lastVerdict?.let { setProperty("lastVerdict", it) }
+        setProperty("updatedEpochMs", updatedEpochMs.toString())
+    }
+
+    companion object {
+        fun fromProperties(props: Properties): PendingRequestRecord? {
+            val requestId = props.getProperty("requestId")?.takeIf { it.isNotBlank() } ?: return null
+            val correlationId = props.getProperty("correlationId")?.takeIf { it.isNotBlank() } ?: return null
+            // An unreadable phase is treated as unresolved: never assume a request was not sent.
+            val phase = props.getProperty("phase")
+                ?.let { runCatching { RequestPhase.valueOf(it) }.getOrNull() }
+                ?: RequestPhase.UNRESOLVED
+            return PendingRequestRecord(
+                requestId = requestId,
+                correlationId = correlationId,
+                phase = phase,
+                fingerprint = props.getProperty("fingerprint"),
+                phaseBeforeSubmit = props.getProperty("phaseBeforeSubmit")
+                    ?.let { runCatching { RequestPhase.valueOf(it) }.getOrNull() },
+                attempts = props.getProperty("attempts")?.toIntOrNull() ?: 0,
+                lastVerdict = props.getProperty("lastVerdict"),
+                updatedEpochMs = props.getProperty("updatedEpochMs")?.toLongOrNull() ?: 0L,
+            )
+        }
+    }
+}
+
+interface PendingRequestStore {
+    fun load(): PendingRequestRecord?
+    fun save(record: PendingRequestRecord)
+}
+
+class InMemoryPendingRequestStore(initial: PendingRequestRecord? = null) : PendingRequestStore {
+    @Volatile private var record: PendingRequestRecord? = initial
+    var saves: Int = 0
+        private set
+
+    override fun load(): PendingRequestRecord? = record
+
+    override fun save(record: PendingRequestRecord) {
+        this.record = record
+        saves++
+    }
+}
+
+/** Atomic properties-file store. On Android, place [file] under noBackupFilesDir. */
+class FilePendingRequestStore(private val file: File) : PendingRequestStore {
+    override fun load(): PendingRequestRecord? {
+        if (!file.exists()) return null
+        val props = Properties()
+        file.inputStream().use { props.load(it) }
+        return PendingRequestRecord.fromProperties(props)
+    }
+
+    override fun save(record: PendingRequestRecord) {
+        file.parentFile?.mkdirs()
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        tmp.outputStream().use { out ->
+            record.toProperties().store(out, null)
+            out.fd.sync()
+        }
+        try {
+            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: IOException) {
+            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+}
+
+sealed class SubmitGate {
+    data class Allowed(val requestId: String, val correlationId: String) : SubmitGate()
+    data class Blocked(val reason: BlockReason, val requestId: String) : SubmitGate()
+}
+
+enum class BlockReason {
+    /** A previous submit may have reached App B; its outcome is not known. */
+    OUTCOME_UNRESOLVED,
+    /** Restart or reconnect happened while a request may be in flight; query status first. */
+    STATUS_INQUIRY_REQUIRED,
+    /** The current requestId already has a definitive outcome; a different payload needs a new requestId. */
+    ROTATE_REQUIRED,
+}
+
+/**
+ * Durable requestId state machine for one in-progress payment.
+ *
+ * Financial rules enforced here:
+ * - An unresolved (unknown) outcome never authorizes a new submission.
+ * - NOT_FOUND alone never resolves a request that may have reached App B.
+ * - The requestId changes only through [rotate], which requires a definitive outcome.
+ * - [onReconnected] / restart only demand a status inquiry; nothing is resubmitted.
+ */
+class DurableRequestCoordinator(
+    private val store: PendingRequestStore,
+    private val newId: () -> String,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val lock = Any()
+    private var record: PendingRequestRecord
+    private var statusInquiryRequired: Boolean
+
+    init {
+        val loaded = store.load()
+        record = when {
+            loaded == null -> PendingRequestRecord(newId(), newId(), RequestPhase.READY, updatedEpochMs = clock())
+                .also(store::save)
+            // A crash between persisting SUBMITTING and recording the result: the call may have been sent.
+            loaded.phase == RequestPhase.SUBMITTING -> loaded.copy(phase = RequestPhase.UNRESOLVED, updatedEpochMs = clock())
+                .also(store::save)
+            else -> loaded
+        }
+        statusInquiryRequired = record.phase.mayHaveReachedService
+    }
+
+    fun current(): PendingRequestRecord = synchronized(lock) { record }
+
+    fun needsStatusInquiry(): Boolean = synchronized(lock) {
+        statusInquiryRequired || record.phase.mayHaveReachedService
+    }
+
+    fun submitGate(fingerprint: String): SubmitGate = synchronized(lock) {
+        val r = record
+        when {
+            statusInquiryRequired -> SubmitGate.Blocked(BlockReason.STATUS_INQUIRY_REQUIRED, r.requestId)
+            r.phase.mayHaveReachedService -> SubmitGate.Blocked(BlockReason.OUTCOME_UNRESOLVED, r.requestId)
+            r.phase == RequestPhase.READY -> SubmitGate.Allowed(r.requestId, r.correlationId)
+            // Resolved: only an intentional identical duplicate may reuse the requestId.
+            r.fingerprint == fingerprint -> SubmitGate.Allowed(r.requestId, r.correlationId)
+            else -> SubmitGate.Blocked(BlockReason.ROTATE_REQUIRED, r.requestId)
+        }
+    }
+
+    /** Persists SUBMITTING before the Binder call. Returns null when the gate is closed. */
+    fun markSubmitting(fingerprint: String): PendingRequestRecord? = synchronized(lock) {
+        if (submitGate(fingerprint) !is SubmitGate.Allowed) return null
+        val next = record.copy(
+            phase = RequestPhase.SUBMITTING,
+            phaseBeforeSubmit = record.phase,
+            fingerprint = fingerprint,
+            attempts = record.attempts + 1,
+            updatedEpochMs = clock(),
+        )
+        persist(next)
+        next
+    }
+
+    fun onSubmitOutcome(disposition: SubmitDisposition): PendingRequestRecord = synchronized(lock) {
+        if (record.phase != RequestPhase.SUBMITTING) return record
+        val phase = when (disposition) {
+            SubmitDisposition.NOT_SENT -> record.phaseBeforeSubmit ?: RequestPhase.UNRESOLVED
+            SubmitDisposition.ACCEPTED, SubmitDisposition.DUPLICATE -> RequestPhase.ACCEPTED
+            SubmitDisposition.REJECTED_BY_SERVICE -> RequestPhase.CONFIRMED_NOT_SUBMITTED
+            SubmitDisposition.CONFLICT, SubmitDisposition.OUTCOME_UNKNOWN -> RequestPhase.UNRESOLVED
+        }
+        persist(record.copy(phase = phase, lastVerdict = disposition.name, updatedEpochMs = clock()))
+        record
+    }
+
+    fun onStatus(observation: PaymentStatusObservation): StatusVerdict = synchronized(lock) {
+        val verdict = StatusClassifier.classify(observation)
+        val phase = record.phase
+        val nextPhase = when (verdict) {
+            StatusVerdict.TERMINAL -> RequestPhase.RESOLVED_TERMINAL
+            StatusVerdict.IN_PROGRESS -> if (phase == RequestPhase.ACCEPTED) phase else RequestPhase.UNRESOLVED
+            StatusVerdict.UNKNOWN -> RequestPhase.UNRESOLVED
+            // NOT_FOUND is not proof of non-submission: whatever was unresolved stays unresolved.
+            StatusVerdict.NOT_FOUND -> phase
+            StatusVerdict.QUERY_REJECTED -> phase
+        }
+        if (verdict != StatusVerdict.QUERY_REJECTED) statusInquiryRequired = false
+        persist(record.copy(phase = nextPhase, lastVerdict = verdict.name, updatedEpochMs = clock()))
+        verdict
+    }
+
+    /** Called when a plane is restored. Requires a status inquiry; never resubmits. */
+    fun onReconnected(): Boolean = synchronized(lock) {
+        if (record.phase.mayHaveReachedService) statusInquiryRequired = true
+        statusInquiryRequired
+    }
+
+    /** New requestId only after a definitive outcome (or when nothing was ever sent). */
+    fun rotate(): Boolean = synchronized(lock) {
+        if (!record.phase.rotationAllowed || statusInquiryRequired) return false
+        persist(PendingRequestRecord(newId(), newId(), RequestPhase.READY, updatedEpochMs = clock()))
+        true
+    }
+
+    private fun persist(next: PendingRequestRecord) {
+        store.save(next)
+        record = next
+    }
+}

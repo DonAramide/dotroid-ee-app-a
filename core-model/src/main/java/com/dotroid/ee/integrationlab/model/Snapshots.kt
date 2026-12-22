@@ -30,7 +30,10 @@ data class ConnectionSnapshot(
     val callerAuthorization: String = "NOT_EVALUATED",
     val sdkStatus: String = "ARTIFACT_MISSING",
     val clientTimeoutNotAuthoritative: Boolean = false,
-)
+    val planeLinks: Map<Plane, PlaneLinkState> = emptyMap(),
+) {
+    fun link(plane: Plane): PlaneLinkState = planeLinks[plane] ?: PlaneLinkState.DISCONNECTED
+}
 
 data class PublicMethodRecord(
     val interfaceName: String,
@@ -61,6 +64,9 @@ data class InvocationResult(
     val message: String,
     val durationMs: Long,
     val sanitized: Map<String, String> = emptyMap(),
+    val error: GatewayError? = null,
+    val submitDisposition: SubmitDisposition? = null,
+    val paymentStatus: PaymentStatusObservation? = null,
 )
 
 data class IpcDiagnostic(
