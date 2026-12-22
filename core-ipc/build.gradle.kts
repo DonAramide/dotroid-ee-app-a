@@ -12,6 +12,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 dependencies {
@@ -20,8 +21,9 @@ dependencies {
     implementation(project(":core-security"))
     implementation(project(":core-diagnostics"))
     implementation(libs.coroutines.android)
-    implementation("com.dotroid.ee:ee-payment-api:0.5.1-e32-lab")
-    implementation("com.dotroid.ee:ee-payment-client:0.5.1-e32-lab")
-    implementation("com.dotroid.ee:ee-ipc-api:0.5.1-e32-lab")
-    implementation("com.dotroid.ee:ee-ipc-client:0.5.1-e32-lab")
+    implementation("com.dotroid.ee:ee-payment-api:0.5.3-e32-lab")
+    implementation("com.dotroid.ee:ee-payment-client:0.5.3-e32-lab")
+    implementation("com.dotroid.ee:ee-ipc-api:0.5.3-e32-lab")
+    implementation("com.dotroid.ee:ee-ipc-client:0.5.3-e32-lab")
+    testImplementation(libs.junit)
 }
