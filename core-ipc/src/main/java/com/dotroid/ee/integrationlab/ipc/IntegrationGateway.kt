@@ -1,6 +1,7 @@
 package com.dotroid.ee.integrationlab.ipc
 
 import com.dotroid.ee.integrationlab.model.ConnectionSnapshot
+import com.dotroid.ee.integrationlab.model.EeDiscoveryOutcome
 import com.dotroid.ee.integrationlab.model.ExecutionMode
 import com.dotroid.ee.integrationlab.model.ExternalLaunchResult
 import com.dotroid.ee.integrationlab.model.InvocationResult
@@ -20,6 +21,8 @@ interface IntegrationGateway {
     suspend fun invoke(method: PublicMethodRecord, fields: Map<String, String>): InvocationResult
     suspend fun submit(draft: TransactionDraft): InvocationResult
     suspend fun queryStatus(requestId: String): InvocationResult
+    /** EE protocol 1002 discovery of this app's unresolved transactions. Returns Failed, never empty, when unsure. */
+    suspend fun discoverUnresolved(): EeDiscoveryOutcome
     suspend fun cancel(requestId: String): InvocationResult
     suspend fun replay(afterSequenceExclusive: Long, maxEvents: Int): InvocationResult
     suspend fun launchProductUi(surface: String): ExternalLaunchResult

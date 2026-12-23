@@ -8,6 +8,8 @@ import com.dotroid.ee.integrationlab.model.ConnectionDecider
 import com.dotroid.ee.integrationlab.model.ConnectionObservation
 import com.dotroid.ee.integrationlab.model.ConnectionSnapshot
 import com.dotroid.ee.integrationlab.model.ConnectionState
+import com.dotroid.ee.integrationlab.model.DiscoveryFailure
+import com.dotroid.ee.integrationlab.model.EeDiscoveryOutcome
 import com.dotroid.ee.integrationlab.model.ExecutionMode
 import com.dotroid.ee.integrationlab.model.ExternalLaunchResult
 import com.dotroid.ee.integrationlab.model.GatewayError
@@ -528,6 +530,43 @@ class LabIntegrationGateway(
             failure(SdkErrorMapper.map(Plane.PAYMENT, error), safe)
         }
         finish("IPaymentService", "getTransactionStatus", safe, result, started)
+    }
+
+    override suspend fun discoverUnresolved(): EeDiscoveryOutcome = withContext(ioDispatcher) {
+        val started = System.currentTimeMillis()
+        val outcome = try {
+            ensurePlanes(setOf(Plane.PAYMENT))
+            val payment = requirePayment()
+            if (!payment.supportsUnresolvedDiscovery()) {
+                EeDiscoveryOutcome.Failed(
+                    DiscoveryFailure.PROTOCOL_UNSUPPORTED,
+                    "EE negotiated protocol ${payment.negotiatedProtocolVersion}; discovery needs 1002",
+                )
+            } else {
+                EeDiscoveryMapper.map(payment.listUnresolvedTransactions(), System.currentTimeMillis())
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            EeDiscoveryMapper.mapFailure(error)
+        }
+        val safe = when (outcome) {
+            is EeDiscoveryOutcome.Complete -> mapOf("unresolved" to outcome.transactions.size.toString())
+            is EeDiscoveryOutcome.Failed -> mapOf("failure" to outcome.failure.name, "listed" to outcome.partial.size.toString())
+        }
+        val result = InvocationResult(
+            authoritative = outcome is EeDiscoveryOutcome.Complete,
+            category = if (outcome is EeDiscoveryOutcome.Complete) "PASS" else "FAIL",
+            errorCode = (outcome as? EeDiscoveryOutcome.Failed)?.failure?.name,
+            message = when (outcome) {
+                is EeDiscoveryOutcome.Complete -> "EE reports ${outcome.transactions.size} unresolved transaction(s)."
+                is EeDiscoveryOutcome.Failed -> "EE discovery failed: ${outcome.failure} ${outcome.detail}"
+            },
+            durationMs = 0,
+            sanitized = safe,
+        )
+        finish("IPaymentService", "listUnresolvedTransactions", safe, result, started)
+        outcome
     }
 
     override suspend fun cancel(requestId: String): InvocationResult = withContext(ioDispatcher) {

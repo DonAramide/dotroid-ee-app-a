@@ -27,10 +27,25 @@ class DurableRequestCoordinatorTest {
 
     private val notFound = PaymentStatusObservation("", "NOT_SUBMITTED", false, StatusClassifier.ERROR_NOT_FOUND)
 
+    /** Coordinator after a cold start whose EE discovery came back complete and clear (no-op when a record exists). */
+    private fun started(store: PendingRequestStore, newId: () -> String) =
+        DurableRequestCoordinator(store, newId).also { it.onEeDiscoveryClear() }
+
+    private val operator = OperatorAuthorization("op-1", "SUPERVISOR", "proof")
+    private val allowAll = OperatorAuthorizer { _, _ -> true }
+
     @Test
     fun freshRequestIsPersistedBeforeAnySubmit() {
+        // WS5-F1: a fresh store is not "nothing unresolved"; the id is minted and persisted only after EE discovery.
         val store = InMemoryPendingRequestStore()
         val coordinator = DurableRequestCoordinator(store, ids)
+        assertNull(store.load())
+        assertEquals(0, counter)
+        assertTrue(coordinator.isAwaitingDiscovery())
+        assertEquals(BlockReason.EE_DISCOVERY_REQUIRED, (coordinator.submitGate("fp") as SubmitGate.Blocked).reason)
+        assertNull(coordinator.markSubmitting("fp"))
+
+        assertTrue(coordinator.onEeDiscoveryClear())
         assertEquals(coordinator.current(), store.load())
         assertEquals(RequestPhase.READY, coordinator.current().phase)
         assertTrue(coordinator.submitGate("fp") is SubmitGate.Allowed)
@@ -39,7 +54,7 @@ class DurableRequestCoordinatorTest {
     @Test
     fun submittingStateIsPersistedBeforeTheCall() {
         val store = InMemoryPendingRequestStore()
-        val coordinator = DurableRequestCoordinator(store, ids)
+        val coordinator = started(store, ids)
         val marked = coordinator.markSubmitting("fp")
         assertNotNull(marked)
         assertEquals(RequestPhase.SUBMITTING, store.load()!!.phase)
@@ -49,12 +64,12 @@ class DurableRequestCoordinatorTest {
     @Test
     fun requestIdSurvivesSimulatedRestartMidSubmit() {
         val file = File(tmp.root, "nobackup/pay_pending_request.properties")
-        val first = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        val first = started(FilePendingRequestStore(file), ids)
         val requestId = first.current().requestId
         first.markSubmitting("fp-1")
         // Process dies here: no response was recorded.
 
-        val restarted = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        val restarted = started(FilePendingRequestStore(file), ids)
         assertEquals(requestId, restarted.current().requestId)
         assertEquals(RequestPhase.UNRESOLVED, restarted.current().phase)
         assertTrue(restarted.needsStatusInquiry())
@@ -69,8 +84,8 @@ class DurableRequestCoordinatorTest {
     @Test
     fun readyRequestKeepsItsIdAcrossRestart() {
         val file = File(tmp.root, "pending.properties")
-        val first = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
-        val restarted = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        val first = started(FilePendingRequestStore(file), ids)
+        val restarted = started(FilePendingRequestStore(file), ids)
         assertEquals(first.current().requestId, restarted.current().requestId)
         assertEquals(first.current().correlationId, restarted.current().correlationId)
         assertFalse(restarted.needsStatusInquiry())
@@ -78,7 +93,7 @@ class DurableRequestCoordinatorTest {
 
     @Test
     fun outcomeUnknownKeepsSameRequestIdAndBlocks() {
-        val coordinator = DurableRequestCoordinator(InMemoryPendingRequestStore(), ids)
+        val coordinator = started(InMemoryPendingRequestStore(), ids)
         val requestId = coordinator.current().requestId
         coordinator.markSubmitting("fp")
         coordinator.onSubmitOutcome(SubmitDisposition.OUTCOME_UNKNOWN)
@@ -93,7 +108,7 @@ class DurableRequestCoordinatorTest {
 
     @Test
     fun notSentKeepsSameRequestIdForRetry() {
-        val coordinator = DurableRequestCoordinator(InMemoryPendingRequestStore(), ids)
+        val coordinator = started(InMemoryPendingRequestStore(), ids)
         val requestId = coordinator.current().requestId
         coordinator.markSubmitting("fp")
         coordinator.onSubmitOutcome(SubmitDisposition.NOT_SENT)
@@ -111,7 +126,7 @@ class DurableRequestCoordinatorTest {
             status("FAILED", certainty = "SUBMISSION_IN_PROGRESS"),
             status("PROCESSING", certainty = "SUBMITTED"),
         ).forEach { observation ->
-            val coordinator = DurableRequestCoordinator(InMemoryPendingRequestStore(), ids)
+            val coordinator = started(InMemoryPendingRequestStore(), ids)
             coordinator.markSubmitting("fp")
             coordinator.onSubmitOutcome(SubmitDisposition.ACCEPTED)
             coordinator.onStatus(observation)
@@ -124,7 +139,7 @@ class DurableRequestCoordinatorTest {
     @Test
     fun notFoundAfterPossibleSubmitStaysUnresolved() {
         for (disposition in listOf(SubmitDisposition.OUTCOME_UNKNOWN, SubmitDisposition.ACCEPTED, SubmitDisposition.CONFLICT)) {
-            val coordinator = DurableRequestCoordinator(InMemoryPendingRequestStore(), ids)
+            val coordinator = started(InMemoryPendingRequestStore(), ids)
             val requestId = coordinator.current().requestId
             coordinator.markSubmitting("fp")
             coordinator.onSubmitOutcome(disposition)
@@ -139,8 +154,8 @@ class DurableRequestCoordinatorTest {
     @Test
     fun notFoundAfterRestartMidSubmitStaysUnresolved() {
         val store = InMemoryPendingRequestStore()
-        DurableRequestCoordinator(store, ids).markSubmitting("fp")
-        val restarted = DurableRequestCoordinator(store, ids)
+        started(store, ids).markSubmitting("fp")
+        val restarted = started(store, ids)
         restarted.onStatus(notFound)
         assertEquals(RequestPhase.UNRESOLVED, restarted.current().phase)
         assertTrue(restarted.submitGate("fp") is SubmitGate.Blocked)
@@ -149,7 +164,7 @@ class DurableRequestCoordinatorTest {
 
     @Test
     fun notFoundWhenNothingWasSentIsHarmless() {
-        val coordinator = DurableRequestCoordinator(InMemoryPendingRequestStore(), ids)
+        val coordinator = started(InMemoryPendingRequestStore(), ids)
         coordinator.onStatus(notFound)
         assertEquals(RequestPhase.READY, coordinator.current().phase)
         assertTrue(coordinator.submitGate("fp") is SubmitGate.Allowed)
@@ -158,7 +173,7 @@ class DurableRequestCoordinatorTest {
     @Test
     fun terminalStatusResolvesAndAllowsRotation() {
         for (terminal in listOf("APPROVED", "DECLINED", "CANCELLED", "FAILED")) {
-            val coordinator = DurableRequestCoordinator(InMemoryPendingRequestStore(), ids)
+            val coordinator = started(InMemoryPendingRequestStore(), ids)
             val requestId = coordinator.current().requestId
             coordinator.markSubmitting("fp")
             coordinator.onSubmitOutcome(SubmitDisposition.ACCEPTED)
@@ -172,7 +187,7 @@ class DurableRequestCoordinatorTest {
 
     @Test
     fun serviceRejectionBeforeAcceptanceIsConfirmedNotSubmitted() {
-        val coordinator = DurableRequestCoordinator(InMemoryPendingRequestStore(), ids)
+        val coordinator = started(InMemoryPendingRequestStore(), ids)
         coordinator.markSubmitting("fp")
         coordinator.onSubmitOutcome(SubmitDisposition.REJECTED_BY_SERVICE)
         assertEquals(RequestPhase.CONFIRMED_NOT_SUBMITTED, coordinator.current().phase)
@@ -181,7 +196,7 @@ class DurableRequestCoordinatorTest {
 
     @Test
     fun resolvedRequestAllowsOnlyIdenticalDuplicate() {
-        val coordinator = DurableRequestCoordinator(InMemoryPendingRequestStore(), ids)
+        val coordinator = started(InMemoryPendingRequestStore(), ids)
         val requestId = coordinator.current().requestId
         coordinator.markSubmitting("fp")
         coordinator.onSubmitOutcome(SubmitDisposition.ACCEPTED)
@@ -192,11 +207,11 @@ class DurableRequestCoordinatorTest {
 
     @Test
     fun reconnectRequiresStatusInquiryOnlyWhenRequestMayBeInFlight() {
-        val idle = DurableRequestCoordinator(InMemoryPendingRequestStore(), ids)
+        val idle = started(InMemoryPendingRequestStore(), ids)
         assertFalse(idle.onReconnected())
         assertTrue(idle.submitGate("fp") is SubmitGate.Allowed)
 
-        val inFlight = DurableRequestCoordinator(InMemoryPendingRequestStore(), ids)
+        val inFlight = started(InMemoryPendingRequestStore(), ids)
         inFlight.markSubmitting("fp")
         inFlight.onSubmitOutcome(SubmitDisposition.ACCEPTED)
         assertTrue(inFlight.onReconnected())
@@ -208,8 +223,8 @@ class DurableRequestCoordinatorTest {
     @Test
     fun rejectedStatusQueryDoesNotSatisfyInquiry() {
         val store = InMemoryPendingRequestStore()
-        DurableRequestCoordinator(store, ids).markSubmitting("fp")
-        val restarted = DurableRequestCoordinator(store, ids)
+        started(store, ids).markSubmitting("fp")
+        val restarted = started(store, ids)
         assertEquals(StatusVerdict.QUERY_REJECTED, restarted.onStatus(PaymentStatusObservation("", "NOT_SUBMITTED", false, 2001)))
         assertTrue(restarted.needsStatusInquiry())
         assertEquals(BlockReason.STATUS_INQUIRY_REQUIRED, (restarted.submitGate("fp") as SubmitGate.Blocked).reason)
@@ -221,19 +236,19 @@ class DurableRequestCoordinatorTest {
         props.setProperty("phase", "GARBLED")
         val restored = PendingRequestRecord.fromProperties(props)!!
         assertEquals(RequestPhase.UNRESOLVED, restored.phase)
-        val coordinator = DurableRequestCoordinator(InMemoryPendingRequestStore(restored), ids)
+        val coordinator = started(InMemoryPendingRequestStore(restored), ids)
         assertTrue(coordinator.submitGate("fp") is SubmitGate.Blocked)
     }
 
     @Test
     fun unreadableRecordWithoutRequestIdBlocksAndNeverMintsANewId() {
         val file = File(tmp.root, "nobackup/pending.properties")
-        val first = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        val first = started(FilePendingRequestStore(file), ids)
         first.markSubmitting("fp")
         val idsBefore = counter
         file.writeText("garbage without identifiers\n")
 
-        val restarted = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        val restarted = started(FilePendingRequestStore(file), ids)
         assertEquals(idsBefore, counter)
         assertTrue(restarted.isRecordUnreadable())
         assertEquals(BlockReason.RECORD_UNREADABLE, (restarted.submitGate("fp") as SubmitGate.Blocked).reason)
@@ -247,7 +262,7 @@ class DurableRequestCoordinatorTest {
         assertEquals("garbage without identifiers\n", file.readText())
         assertEquals(1, file.parentFile!!.listFiles()!!.count { it.name.startsWith("pending.properties.unreadable-") })
 
-        val again = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        val again = started(FilePendingRequestStore(file), ids)
         assertEquals(BlockReason.RECORD_UNREADABLE, (again.submitGate("fp") as SubmitGate.Blocked).reason)
     }
 
@@ -255,20 +270,32 @@ class DurableRequestCoordinatorTest {
     fun unreadableRecordIsReleasedOnlyByExplicitOperatorReconciliation() {
         val file = File(tmp.root, "pending.properties")
         file.writeText("\\u00zz broken escape")
-        val coordinator = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        var now = 1_000L
+        val coordinator = DurableRequestCoordinator(FilePendingRequestStore(file), ids, clock = { now })
         assertTrue(coordinator.isRecordUnreadable())
+        // WS5-F1: a bare reference is no longer sufficient; the legacy entry point always refuses.
+        @Suppress("DEPRECATION")
         assertFalse(coordinator.releaseUnreadableAfterReconciliation("  "))
-        assertTrue(coordinator.releaseUnreadableAfterReconciliation("RECON-42"))
+        @Suppress("DEPRECATION")
+        assertFalse(coordinator.releaseUnreadableAfterReconciliation("RECON-42"))
+        assertTrue(coordinator.isRecordUnreadable())
+
+        now = 2_000L
+        val evidence = ReconciliationEvidence.EeDiscoveryClear("RECON-42", discoveredAtMs = 2_000L, serviceInstanceId = "svc", unresolvedCount = 0)
+        assertEquals(ReleaseDecision.Released(DurableRequestCoordinator.UNKNOWN_REQUEST_ID, "RECON-42"), coordinator.releaseUnreadableAfterReconciliation(operator, evidence, allowAll))
         assertTrue(coordinator.submitGate("fp") is SubmitGate.Allowed)
-        assertEquals("RELEASED:RECON-42", FilePendingRequestStore(file).load()!!.lastVerdict)
-        assertFalse(coordinator.releaseUnreadableAfterReconciliation("RECON-43"))
+        assertEquals("RELEASED:RECON-42:by=op-1", FilePendingRequestStore(file).load()!!.lastVerdict)
+        assertEquals(
+            ReleaseDecision.Rejected(ReleaseRejection.NOTHING_TO_RELEASE),
+            coordinator.releaseUnreadableAfterReconciliation(operator, evidence.copy(reference = "RECON-43"), allowAll),
+        )
     }
 
     @Test
     fun partiallyReadableRecordKeepsItsRequestIdAndRequiresStatusInquiry() {
         val file = File(tmp.root, "pending.properties")
         file.writeText("requestId=req-keep\nphase=ACCEPTED\n")
-        val coordinator = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        val coordinator = started(FilePendingRequestStore(file), ids)
         assertEquals(0, counter)
         assertFalse(coordinator.isRecordUnreadable())
         assertEquals("req-keep", coordinator.current().requestId)

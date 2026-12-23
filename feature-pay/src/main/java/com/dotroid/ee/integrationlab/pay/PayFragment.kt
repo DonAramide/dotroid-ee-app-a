@@ -13,7 +13,9 @@ import com.dotroid.ee.integrationlab.ipc.InquiryResult
 import com.dotroid.ee.integrationlab.ipc.PaymentFlow
 import com.dotroid.ee.integrationlab.model.BlockReason
 import com.dotroid.ee.integrationlab.model.ConnectionSnapshot
+import com.dotroid.ee.integrationlab.model.EeDiscoveryOutcome
 import com.dotroid.ee.integrationlab.model.GatewayError
+import com.dotroid.ee.integrationlab.model.LedgerGate
 import com.dotroid.ee.integrationlab.model.Money
 import com.dotroid.ee.integrationlab.model.Plane
 import com.dotroid.ee.integrationlab.model.PlaneLinkState
@@ -108,18 +110,31 @@ class PayFragment : Fragment() {
         }
         val record = payFlow.coordinator.current()
         val inquiry = payFlow.coordinator.needsStatusInquiry()
-        screen.requestId.text = "Request ${record.requestId}\nCorrelation ${record.correlationId}"
+        val awaitingDiscovery = payFlow.coordinator.isAwaitingDiscovery()
+        val ledgerGate = payFlow.ledger.gate()
+        screen.requestId.text = if (awaitingDiscovery) {
+            "No request id yet: waiting for EE discovery of unresolved transactions."
+        } else {
+            "Request ${record.requestId}\nCorrelation ${record.correlationId}"
+        }
         screen.requestState.text = buildString {
             append("Request state ${record.phase} · attempts ${record.attempts}")
             record.lastVerdict?.let { append(" · last $it") }
             if (record.phase.mayHaveReachedService || inquiry) {
                 append("\nOutcome not resolved. New payments are blocked until a status inquiry confirms a terminal outcome.")
             }
+            append("\nEE discovery ${payFlow.ledger.discoveryState()}")
+            if (ledgerGate is LedgerGate.Blocked) append(" · BLOCKED ${ledgerGate.reason}: ${ledgerGate.detail}")
+            payFlow.ledger.obligations().forEach { o ->
+                val tx = o.transaction
+                append("\n· ${tx.requestId} ${tx.transactionType} ${tx.amountMinor} ${tx.currency} ${tx.merchantId}/${tx.terminalId} ${tx.status} → ${o.state}")
+            }
             if (paymentLink == PlaneLinkState.RECONNECTING) append("\nPayment plane reconnecting… Submit is paused.")
         }
         val reconnecting = paymentLink == PlaneLinkState.RECONNECTING
-        screen.submitButton.isEnabled = !busy && !reconnecting && !inquiry && !record.phase.mayHaveReachedService
-        screen.newIdButton.isEnabled = !busy && !inquiry && record.phase.rotationAllowed
+        val ledgerClear = ledgerGate is LedgerGate.Clear && !awaitingDiscovery
+        screen.submitButton.isEnabled = !busy && !reconnecting && !inquiry && ledgerClear && !record.phase.mayHaveReachedService
+        screen.newIdButton.isEnabled = !busy && !inquiry && ledgerClear && record.phase.rotationAllowed
         screen.statusButton.isEnabled = !busy
         screen.cancelButton.isEnabled = !busy
     }
@@ -245,7 +260,11 @@ class PayFragment : Fragment() {
         BlockReason.OUTCOME_UNRESOLVED -> "Request ${blocked.requestId} may have reached App B and is unresolved. Query status first."
         BlockReason.STATUS_INQUIRY_REQUIRED -> "A status inquiry for ${blocked.requestId} is required after restart or reconnect."
         BlockReason.ROTATE_REQUIRED -> "Request ${blocked.requestId} is resolved. Use a new request id for a different payload."
-        BlockReason.RECORD_UNREADABLE -> "The saved in-progress request could not be read. Payments stay blocked until it is reconciled manually."
+        BlockReason.RECORD_UNREADABLE -> "The saved in-progress request could not be read. Payments stay blocked until an authorised operator reconciles it against EE discovery."
+        BlockReason.EE_DISCOVERY_REQUIRED -> "App B has not yet reported this app's unresolved transactions. No request id is issued until it does."
+        BlockReason.EE_DISCOVERY_FAILED -> "Discovery of unresolved transactions failed (${blocked.detail}). Payments stay blocked; use Status to retry."
+        BlockReason.EE_UNRESOLVED_TRANSACTIONS ->
+            "App B holds ${blocked.unresolvedRequestIds.size} unresolved transaction(s): ${blocked.unresolvedRequestIds.joinToString()}. Each must reach a terminal status or be released by an authorised operator."
     }
 
     private fun selectedProcessor(spinner: android.widget.Spinner): String? {
@@ -259,7 +278,19 @@ class PayFragment : Fragment() {
         busy = true
         refresh()
         viewLifecycleOwner.lifecycleScope.launch {
-            showInquiry(payFlow.inquire(), "Status")
+            val report = payFlow.refreshObligations()
+            if (payFlow.coordinator.isAwaitingDiscovery()) {
+                binding?.payResult?.text = listOfNotNull(
+                    "EE discovery",
+                    when (val d = report.discovery) {
+                        is EeDiscoveryOutcome.Complete -> "Complete · ${d.transactions.size} unresolved"
+                        is EeDiscoveryOutcome.Failed -> "FAILED ${d.failure}: ${d.detail}"
+                    },
+                    (report.gate as? LedgerGate.Blocked)?.let { "BLOCKED ${it.reason}: ${it.requestIds.joinToString()}" },
+                ).joinToString("\n")
+            } else {
+                showInquiry(payFlow.inquire(), "Status")
+            }
             busy = false
             refresh()
         }
@@ -310,6 +341,10 @@ class PayFragment : Fragment() {
 
     private fun cancel() {
         val payFlow = flow ?: return
+        if (payFlow.coordinator.isAwaitingDiscovery()) {
+            binding?.payResult?.text = "No request id to cancel until EE discovery completes."
+            return
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             val result = gateway().cancel(payFlow.coordinator.current().requestId)
             binding?.payResult?.text = listOfNotNull(

@@ -34,8 +34,10 @@ class PaymentFlowTest {
     private var counter = 0
     private val ids: () -> String = { "id-${++counter}" }
 
+    /** Cold start as the app performs it: EE discovery (empty unless the port says otherwise) before anything else. */
     private fun flow(port: FakePaymentPort, store: PendingRequestStore = InMemoryPendingRequestStore()) =
         PaymentFlow(DurableRequestCoordinator(store, ids), port, Dispatchers.Unconfined)
+            .also { runBlocking { it.discover() } }
 
     private fun draft(amount: Long = 100L): (String, String) -> TransactionDraft = { requestId, correlationId ->
         TransactionDraft(

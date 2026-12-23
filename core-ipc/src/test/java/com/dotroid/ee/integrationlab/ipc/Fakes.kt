@@ -1,5 +1,6 @@
 package com.dotroid.ee.integrationlab.ipc
 
+import com.dotroid.ee.integrationlab.model.EeDiscoveryOutcome
 import com.dotroid.ee.integrationlab.model.InvocationResult
 import com.dotroid.ee.integrationlab.model.PaymentStatusObservation
 import com.dotroid.ee.integrationlab.model.Plane
@@ -76,9 +77,18 @@ class FakePaymentPort : PaymentPort {
     var submitOutcome: (TransactionDraft) -> InvocationResult = { submitResult(SubmitDisposition.ACCEPTED) }
     var statusOutcome: (String) -> InvocationResult = { statusResult("PROCESSING", "SUBMITTED") }
     var hangSubmit: CompletableDeferred<Unit>? = null
+    /** Discovery is read-only and tracked apart from [calls] so submit/status ordering stays provable. */
+    var discoveryOutcome: () -> EeDiscoveryOutcome = { EeDiscoveryOutcome.Complete(emptyList(), 1L, "svc-1") }
+    val discoveryCount = AtomicInteger()
+    val statusRequestIds = CopyOnWriteArrayList<String>()
 
     val submitCount get() = calls.count { it == "submit" }
     val statusCount get() = calls.count { it == "status" }
+
+    override suspend fun discoverUnresolved(): EeDiscoveryOutcome {
+        discoveryCount.incrementAndGet()
+        return discoveryOutcome()
+    }
 
     override suspend fun submit(draft: TransactionDraft): InvocationResult {
         calls += "submit"
@@ -89,6 +99,7 @@ class FakePaymentPort : PaymentPort {
 
     override suspend fun queryStatus(requestId: String): InvocationResult {
         calls += "status"
+        statusRequestIds += requestId
         return statusOutcome(requestId)
     }
 

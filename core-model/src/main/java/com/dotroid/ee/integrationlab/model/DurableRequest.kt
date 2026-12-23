@@ -198,6 +198,12 @@ enum class BlockReason {
     ROTATE_REQUIRED,
     /** The durable record could not be read and no requestId was recoverable; manual reconciliation required. */
     RECORD_UNREADABLE,
+    /** EE unresolved-transaction discovery has not completed since start (or local state was lost). */
+    EE_DISCOVERY_REQUIRED,
+    /** EE discovery failed or was incomplete (EE unavailable, too old, unauthorised). Fail closed. */
+    EE_DISCOVERY_FAILED,
+    /** The EE holds one or more unresolved transactions for this app. */
+    EE_UNRESOLVED_TRANSACTIONS,
 }
 
 /**
@@ -208,6 +214,8 @@ enum class BlockReason {
  * - NOT_FOUND alone never resolves a request that may have reached App B.
  * - The requestId changes only through [rotate], which requires a definitive outcome.
  * - [onReconnected] / restart only demand a status inquiry; nothing is resubmitted.
+ * - A missing record (fresh install, cleared data, deleted file) does not mean "nothing unresolved":
+ *   no requestId is minted until [onEeDiscoveryClear] is called after a complete EE discovery.
  */
 class DurableRequestCoordinator(
     private val store: PendingRequestStore,
@@ -219,6 +227,9 @@ class DurableRequestCoordinator(
     private var statusInquiryRequired: Boolean
     /** True while the stored record is unreadable and no requestId could be recovered. Nothing is persisted. */
     private var recordUnreadable = false
+    private var unreadableSinceMs = 0L
+    /** True while no local record exists and EE discovery has not yet cleared minting. Nothing is persisted. */
+    private var awaitingDiscovery = false
 
     init {
         val loaded = try {
@@ -231,12 +242,15 @@ class DurableRequestCoordinator(
                     .also(store::save)
             } else {
                 recordUnreadable = true
+                unreadableSinceMs = clock()
                 PendingRequestRecord(UNKNOWN_REQUEST_ID, UNKNOWN_REQUEST_ID, RequestPhase.UNRESOLVED, lastVerdict = UNREADABLE_VERDICT, updatedEpochMs = clock())
             }
         }
         record = when {
-            loaded == null -> PendingRequestRecord(newId(), newId(), RequestPhase.READY, updatedEpochMs = clock())
-                .also(store::save)
+            loaded == null -> {
+                awaitingDiscovery = true
+                PendingRequestRecord(AWAITING_DISCOVERY_ID, AWAITING_DISCOVERY_ID, RequestPhase.READY, lastVerdict = AWAITING_DISCOVERY_VERDICT, updatedEpochMs = clock())
+            }
             // A crash between persisting SUBMITTING and recording the result: the call may have been sent.
             loaded.phase == RequestPhase.SUBMITTING -> loaded.copy(phase = RequestPhase.UNRESOLVED, updatedEpochMs = clock())
                 .also(store::save)
@@ -249,15 +263,29 @@ class DurableRequestCoordinator(
 
     fun isRecordUnreadable(): Boolean = synchronized(lock) { recordUnreadable }
 
-    /** False while the record is unreadable: there is no requestId to query. */
+    fun isAwaitingDiscovery(): Boolean = synchronized(lock) { awaitingDiscovery }
+
+    /**
+     * Called only after a complete EE discovery left nothing blocking. Mints the first requestId
+     * when no local record existed. Returns true when a requestId was minted.
+     */
+    fun onEeDiscoveryClear(): Boolean = synchronized(lock) {
+        if (!awaitingDiscovery) return false
+        awaitingDiscovery = false
+        persist(PendingRequestRecord(newId(), newId(), RequestPhase.READY, updatedEpochMs = clock()))
+        true
+    }
+
+    /** False while the record is unreadable or absent: there is no requestId to query. */
     fun needsStatusInquiry(): Boolean = synchronized(lock) {
-        !recordUnreadable && (statusInquiryRequired || record.phase.mayHaveReachedService)
+        !recordUnreadable && !awaitingDiscovery && (statusInquiryRequired || record.phase.mayHaveReachedService)
     }
 
     fun submitGate(fingerprint: String): SubmitGate = synchronized(lock) {
         val r = record
         when {
             recordUnreadable -> SubmitGate.Blocked(BlockReason.RECORD_UNREADABLE, r.requestId)
+            awaitingDiscovery -> SubmitGate.Blocked(BlockReason.EE_DISCOVERY_REQUIRED, r.requestId)
             statusInquiryRequired -> SubmitGate.Blocked(BlockReason.STATUS_INQUIRY_REQUIRED, r.requestId)
             r.phase.mayHaveReachedService -> SubmitGate.Blocked(BlockReason.OUTCOME_UNRESOLVED, r.requestId)
             r.phase == RequestPhase.READY -> SubmitGate.Allowed(r.requestId, r.correlationId)
@@ -295,7 +323,7 @@ class DurableRequestCoordinator(
 
     fun onStatus(observation: PaymentStatusObservation): StatusVerdict = synchronized(lock) {
         val verdict = StatusClassifier.classify(observation)
-        if (recordUnreadable) return verdict
+        if (recordUnreadable || awaitingDiscovery) return verdict
         val phase = record.phase
         val nextPhase = when (verdict) {
             StatusVerdict.TERMINAL -> RequestPhase.RESOLVED_TERMINAL
@@ -312,32 +340,60 @@ class DurableRequestCoordinator(
 
     /** Called when a plane is restored. Requires a status inquiry; never resubmits. */
     fun onReconnected(): Boolean = synchronized(lock) {
-        if (recordUnreadable) return false
+        if (recordUnreadable || awaitingDiscovery) return false
         if (record.phase.mayHaveReachedService) statusInquiryRequired = true
         statusInquiryRequired
     }
 
     /** New requestId only after a definitive outcome (or when nothing was ever sent). */
     fun rotate(): Boolean = synchronized(lock) {
-        if (recordUnreadable || !record.phase.rotationAllowed || statusInquiryRequired) return false
+        if (recordUnreadable || awaitingDiscovery || !record.phase.rotationAllowed || statusInquiryRequired) return false
         persist(PendingRequestRecord(newId(), newId(), RequestPhase.READY, updatedEpochMs = clock()))
         true
     }
 
+    /** A bare reconciliation reference is not evidence. Always refused; kept so old call sites fail closed. */
+    @Deprecated("A reference alone cannot release an unreadable record; pass authorization and evidence.")
+    fun releaseUnreadableAfterReconciliation(@Suppress("UNUSED_PARAMETER") operatorReference: String): Boolean = false
+
     /**
-     * Operator action after the unreadable request has been reconciled with App B / Quasar records.
-     * Never called automatically.
+     * Operator action after the unreadable request has been reconciled. Never called automatically.
+     * Requires an authorised operator and [ReconciliationEvidence.EeDiscoveryClear] from a complete EE
+     * discovery taken after the record became unreadable that listed nothing blocking.
      */
-    fun releaseUnreadableAfterReconciliation(operatorReference: String): Boolean = synchronized(lock) {
-        if (!recordUnreadable || operatorReference.isBlank()) return false
+    fun releaseUnreadableAfterReconciliation(
+        authorization: OperatorAuthorization,
+        evidence: ReconciliationEvidence,
+        authorizer: OperatorAuthorizer,
+    ): ReleaseDecision = synchronized(lock) {
+        if (!recordUnreadable) return ReleaseDecision.Rejected(ReleaseRejection.NOTHING_TO_RELEASE)
+        if (!authorizer.authorize(authorization, OperatorAuthorizer.ACTION_RELEASE_UNREADABLE)) {
+            return ReleaseDecision.Rejected(ReleaseRejection.NOT_AUTHORIZED)
+        }
+        if (evidence.reference.isBlank()) return ReleaseDecision.Rejected(ReleaseRejection.BARE_REFERENCE)
+        val clear = evidence as? ReconciliationEvidence.EeDiscoveryClear
+            ?: return ReleaseDecision.Rejected(ReleaseRejection.EVIDENCE_MISMATCH)
+        if (clear.unresolvedCount != 0) return ReleaseDecision.Rejected(ReleaseRejection.EVIDENCE_NOT_TERMINAL)
+        if (clear.discoveredAtMs < unreadableSinceMs) return ReleaseDecision.Rejected(ReleaseRejection.EVIDENCE_STALE)
         recordUnreadable = false
-        persist(PendingRequestRecord(newId(), newId(), RequestPhase.READY, lastVerdict = "RELEASED:${operatorReference.trim()}", updatedEpochMs = clock()))
-        true
+        val reference = clear.reference.trim()
+        persist(
+            PendingRequestRecord(
+                newId(),
+                newId(),
+                RequestPhase.READY,
+                lastVerdict = "RELEASED:$reference:by=${authorization.operatorId}",
+                updatedEpochMs = clock(),
+            ),
+        )
+        ReleaseDecision.Released(UNKNOWN_REQUEST_ID, reference)
     }
 
     companion object {
         const val UNKNOWN_REQUEST_ID = "unreadable"
         const val UNREADABLE_VERDICT = "RECORD_UNREADABLE"
+        const val AWAITING_DISCOVERY_ID = "awaiting-ee-discovery"
+        const val AWAITING_DISCOVERY_VERDICT = "AWAITING_EE_DISCOVERY"
     }
 
     private fun persist(next: PendingRequestRecord) {

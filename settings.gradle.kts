@@ -10,7 +10,7 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         maven {
-            url = uri("${rootDir}/dist/e2e-handover-r4/maven")
+            url = uri("${rootDir}/dist/e2e-handover-r5/maven")
         }
         google()
         mavenCentral()

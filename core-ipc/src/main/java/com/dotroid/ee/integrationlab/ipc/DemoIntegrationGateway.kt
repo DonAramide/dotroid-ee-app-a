@@ -4,6 +4,8 @@ import android.content.Context
 import com.dotroid.ee.integrationlab.diagnostics.DiagnosticSink
 import com.dotroid.ee.integrationlab.model.ConnectionSnapshot
 import com.dotroid.ee.integrationlab.model.ConnectionState
+import com.dotroid.ee.integrationlab.model.DiscoveryFailure
+import com.dotroid.ee.integrationlab.model.EeDiscoveryOutcome
 import com.dotroid.ee.integrationlab.model.ExecutionMode
 import com.dotroid.ee.integrationlab.model.ExternalLaunchResult
 import com.dotroid.ee.integrationlab.model.InvocationResult
@@ -46,6 +48,9 @@ class DemoIntegrationGateway(
         illustrative("IPaymentService", "submitTransaction").copy(submitDisposition = SubmitDisposition.NOT_SENT)
 
     override suspend fun queryStatus(requestId: String): InvocationResult = illustrative("IPaymentService", "getTransactionStatus")
+
+    override suspend fun discoverUnresolved(): EeDiscoveryOutcome =
+        EeDiscoveryOutcome.Failed(DiscoveryFailure.EE_UNAVAILABLE, "DEMO_NO_BINDER")
 
     override suspend fun cancel(requestId: String): InvocationResult = illustrative("IPaymentService", "cancelTransaction")
 
