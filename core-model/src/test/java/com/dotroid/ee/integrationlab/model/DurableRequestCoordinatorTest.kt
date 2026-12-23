@@ -226,6 +226,63 @@ class DurableRequestCoordinatorTest {
     }
 
     @Test
+    fun unreadableRecordWithoutRequestIdBlocksAndNeverMintsANewId() {
+        val file = File(tmp.root, "nobackup/pending.properties")
+        val first = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        first.markSubmitting("fp")
+        val idsBefore = counter
+        file.writeText("garbage without identifiers\n")
+
+        val restarted = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        assertEquals(idsBefore, counter)
+        assertTrue(restarted.isRecordUnreadable())
+        assertEquals(BlockReason.RECORD_UNREADABLE, (restarted.submitGate("fp") as SubmitGate.Blocked).reason)
+        assertNull(restarted.markSubmitting("fp"))
+        assertFalse(restarted.rotate())
+        assertFalse(restarted.needsStatusInquiry())
+        assertFalse(restarted.onReconnected())
+        restarted.onStatus(notFound)
+        restarted.onStatus(status("APPROVED"))
+        assertTrue(restarted.isRecordUnreadable())
+        assertEquals("garbage without identifiers\n", file.readText())
+        assertEquals(1, file.parentFile!!.listFiles()!!.count { it.name.startsWith("pending.properties.unreadable-") })
+
+        val again = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        assertEquals(BlockReason.RECORD_UNREADABLE, (again.submitGate("fp") as SubmitGate.Blocked).reason)
+    }
+
+    @Test
+    fun unreadableRecordIsReleasedOnlyByExplicitOperatorReconciliation() {
+        val file = File(tmp.root, "pending.properties")
+        file.writeText("\\u00zz broken escape")
+        val coordinator = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        assertTrue(coordinator.isRecordUnreadable())
+        assertFalse(coordinator.releaseUnreadableAfterReconciliation("  "))
+        assertTrue(coordinator.releaseUnreadableAfterReconciliation("RECON-42"))
+        assertTrue(coordinator.submitGate("fp") is SubmitGate.Allowed)
+        assertEquals("RELEASED:RECON-42", FilePendingRequestStore(file).load()!!.lastVerdict)
+        assertFalse(coordinator.releaseUnreadableAfterReconciliation("RECON-43"))
+    }
+
+    @Test
+    fun partiallyReadableRecordKeepsItsRequestIdAndRequiresStatusInquiry() {
+        val file = File(tmp.root, "pending.properties")
+        file.writeText("requestId=req-keep\nphase=ACCEPTED\n")
+        val coordinator = DurableRequestCoordinator(FilePendingRequestStore(file), ids)
+        assertEquals(0, counter)
+        assertFalse(coordinator.isRecordUnreadable())
+        assertEquals("req-keep", coordinator.current().requestId)
+        assertEquals(RequestPhase.UNRESOLVED, coordinator.current().phase)
+        assertEquals(SubmitGate.Blocked(BlockReason.STATUS_INQUIRY_REQUIRED, "req-keep"), coordinator.submitGate("fp"))
+        assertEquals("req-keep", FilePendingRequestStore(file).load()!!.requestId)
+        coordinator.onStatus(notFound)
+        assertEquals(SubmitGate.Blocked(BlockReason.OUTCOME_UNRESOLVED, "req-keep"), coordinator.submitGate("fp"))
+        coordinator.onStatus(status("DECLINED"))
+        assertTrue(coordinator.rotate())
+        assertNotEquals("req-keep", coordinator.current().requestId)
+    }
+
+    @Test
     fun persistedRecordHoldsIdentifiersOnly() {
         val record = PendingRequestRecord(
             requestId = "req-1",

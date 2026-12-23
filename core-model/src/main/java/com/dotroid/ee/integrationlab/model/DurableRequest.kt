@@ -117,9 +117,21 @@ data class PendingRequestRecord(
     }
 }
 
+/**
+ * The stored record exists but cannot be fully read. [recoveredRequestId] is the requestId when it is still
+ * legible. The caller must treat the request as possibly sent and must not mint a replacement requestId.
+ */
+class UnreadablePendingRequestException(
+    val recoveredRequestId: String?,
+    cause: Throwable? = null,
+) : IOException("Pending request record is unreadable", cause)
+
 interface PendingRequestStore {
+    /** Returns null only when no record has ever been stored. Throws [UnreadablePendingRequestException] otherwise. */
     fun load(): PendingRequestRecord?
     fun save(record: PendingRequestRecord)
+    /** Keeps the unreadable record for investigation before it is replaced. */
+    fun preserveUnreadable() {}
 }
 
 class InMemoryPendingRequestStore(initial: PendingRequestRecord? = null) : PendingRequestStore {
@@ -140,8 +152,21 @@ class FilePendingRequestStore(private val file: File) : PendingRequestStore {
     override fun load(): PendingRequestRecord? {
         if (!file.exists()) return null
         val props = Properties()
-        file.inputStream().use { props.load(it) }
+        try {
+            file.inputStream().use { props.load(it) }
+        } catch (e: IOException) {
+            throw UnreadablePendingRequestException(null, e)
+        } catch (e: IllegalArgumentException) {
+            throw UnreadablePendingRequestException(null, e)
+        }
         return PendingRequestRecord.fromProperties(props)
+            ?: throw UnreadablePendingRequestException(props.getProperty("requestId")?.trim()?.takeIf { it.isNotEmpty() })
+    }
+
+    override fun preserveUnreadable() {
+        if (!file.exists()) return
+        val kept = File(file.parentFile, "${file.name}.unreadable-${System.currentTimeMillis()}")
+        Files.copy(file.toPath(), kept.toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
 
     override fun save(record: PendingRequestRecord) {
@@ -171,6 +196,8 @@ enum class BlockReason {
     STATUS_INQUIRY_REQUIRED,
     /** The current requestId already has a definitive outcome; a different payload needs a new requestId. */
     ROTATE_REQUIRED,
+    /** The durable record could not be read and no requestId was recoverable; manual reconciliation required. */
+    RECORD_UNREADABLE,
 }
 
 /**
@@ -190,9 +217,23 @@ class DurableRequestCoordinator(
     private val lock = Any()
     private var record: PendingRequestRecord
     private var statusInquiryRequired: Boolean
+    /** True while the stored record is unreadable and no requestId could be recovered. Nothing is persisted. */
+    private var recordUnreadable = false
 
     init {
-        val loaded = store.load()
+        val loaded = try {
+            store.load()
+        } catch (e: UnreadablePendingRequestException) {
+            store.preserveUnreadable()
+            val recovered = e.recoveredRequestId
+            if (recovered != null) {
+                PendingRequestRecord(recovered, recovered, RequestPhase.UNRESOLVED, lastVerdict = UNREADABLE_VERDICT, updatedEpochMs = clock())
+                    .also(store::save)
+            } else {
+                recordUnreadable = true
+                PendingRequestRecord(UNKNOWN_REQUEST_ID, UNKNOWN_REQUEST_ID, RequestPhase.UNRESOLVED, lastVerdict = UNREADABLE_VERDICT, updatedEpochMs = clock())
+            }
+        }
         record = when {
             loaded == null -> PendingRequestRecord(newId(), newId(), RequestPhase.READY, updatedEpochMs = clock())
                 .also(store::save)
@@ -201,18 +242,22 @@ class DurableRequestCoordinator(
                 .also(store::save)
             else -> loaded
         }
-        statusInquiryRequired = record.phase.mayHaveReachedService
+        statusInquiryRequired = record.phase.mayHaveReachedService && !recordUnreadable
     }
 
     fun current(): PendingRequestRecord = synchronized(lock) { record }
 
+    fun isRecordUnreadable(): Boolean = synchronized(lock) { recordUnreadable }
+
+    /** False while the record is unreadable: there is no requestId to query. */
     fun needsStatusInquiry(): Boolean = synchronized(lock) {
-        statusInquiryRequired || record.phase.mayHaveReachedService
+        !recordUnreadable && (statusInquiryRequired || record.phase.mayHaveReachedService)
     }
 
     fun submitGate(fingerprint: String): SubmitGate = synchronized(lock) {
         val r = record
         when {
+            recordUnreadable -> SubmitGate.Blocked(BlockReason.RECORD_UNREADABLE, r.requestId)
             statusInquiryRequired -> SubmitGate.Blocked(BlockReason.STATUS_INQUIRY_REQUIRED, r.requestId)
             r.phase.mayHaveReachedService -> SubmitGate.Blocked(BlockReason.OUTCOME_UNRESOLVED, r.requestId)
             r.phase == RequestPhase.READY -> SubmitGate.Allowed(r.requestId, r.correlationId)
@@ -250,6 +295,7 @@ class DurableRequestCoordinator(
 
     fun onStatus(observation: PaymentStatusObservation): StatusVerdict = synchronized(lock) {
         val verdict = StatusClassifier.classify(observation)
+        if (recordUnreadable) return verdict
         val phase = record.phase
         val nextPhase = when (verdict) {
             StatusVerdict.TERMINAL -> RequestPhase.RESOLVED_TERMINAL
@@ -266,15 +312,32 @@ class DurableRequestCoordinator(
 
     /** Called when a plane is restored. Requires a status inquiry; never resubmits. */
     fun onReconnected(): Boolean = synchronized(lock) {
+        if (recordUnreadable) return false
         if (record.phase.mayHaveReachedService) statusInquiryRequired = true
         statusInquiryRequired
     }
 
     /** New requestId only after a definitive outcome (or when nothing was ever sent). */
     fun rotate(): Boolean = synchronized(lock) {
-        if (!record.phase.rotationAllowed || statusInquiryRequired) return false
+        if (recordUnreadable || !record.phase.rotationAllowed || statusInquiryRequired) return false
         persist(PendingRequestRecord(newId(), newId(), RequestPhase.READY, updatedEpochMs = clock()))
         true
+    }
+
+    /**
+     * Operator action after the unreadable request has been reconciled with App B / Quasar records.
+     * Never called automatically.
+     */
+    fun releaseUnreadableAfterReconciliation(operatorReference: String): Boolean = synchronized(lock) {
+        if (!recordUnreadable || operatorReference.isBlank()) return false
+        recordUnreadable = false
+        persist(PendingRequestRecord(newId(), newId(), RequestPhase.READY, lastVerdict = "RELEASED:${operatorReference.trim()}", updatedEpochMs = clock()))
+        true
+    }
+
+    companion object {
+        const val UNKNOWN_REQUEST_ID = "unreadable"
+        const val UNREADABLE_VERDICT = "RECORD_UNREADABLE"
     }
 
     private fun persist(next: PendingRequestRecord) {

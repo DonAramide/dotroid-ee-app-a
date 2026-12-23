@@ -245,6 +245,7 @@ class PayFragment : Fragment() {
         BlockReason.OUTCOME_UNRESOLVED -> "Request ${blocked.requestId} may have reached App B and is unresolved. Query status first."
         BlockReason.STATUS_INQUIRY_REQUIRED -> "A status inquiry for ${blocked.requestId} is required after restart or reconnect."
         BlockReason.ROTATE_REQUIRED -> "Request ${blocked.requestId} is resolved. Use a new request id for a different payload."
+        BlockReason.RECORD_UNREADABLE -> "The saved in-progress request could not be read. Payments stay blocked until it is reconciled manually."
     }
 
     private fun selectedProcessor(spinner: android.widget.Spinner): String? {
