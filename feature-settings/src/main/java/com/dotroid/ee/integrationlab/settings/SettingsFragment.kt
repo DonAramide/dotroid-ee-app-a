@@ -55,7 +55,7 @@ class SettingsFragment : Fragment() {
                 ConsoleLine(
                     id = RECONCILIATION_ROW,
                     title = "LAB · Reconciliation",
-                    subtitle = "Read-only EE reconciliation report and two-operator maker-checker attestation.",
+                    subtitle = "Read-only EE reconciliation report and authenticated attestation.",
                     tone = ConsoleLine.Tone.WARNING,
                 ),
             )

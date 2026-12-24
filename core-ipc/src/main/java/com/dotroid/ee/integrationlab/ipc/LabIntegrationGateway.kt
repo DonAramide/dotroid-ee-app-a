@@ -214,6 +214,7 @@ class LabIntegrationGateway(
         var protocolRejected = false
         var callerAuthorization = "CERTIFICATE_MATCH"
         for ((plane, error) in failures) {
+            if (supervisor.isConnected(plane)) continue
             when (error) {
                 is GatewayError.ServiceIdentityMismatch -> {
                     unauthorized = true
@@ -226,7 +227,7 @@ class LabIntegrationGateway(
                 else -> Unit
             }
         }
-        val timedOut = failures.values.any { it is GatewayError.BindTimeout }
+        val timedOut = failures.any { (plane, error) -> error is GatewayError.BindTimeout && !supervisor.isConnected(plane) }
         var snapshot = mutableConnection.value
         val payment = (supervisor.link(Plane.PAYMENT) as? SdkPaymentLink)?.client
         if (paymentUp && payment != null) {
@@ -271,7 +272,10 @@ class LabIntegrationGateway(
         )
         val state = ConnectionDecider.decide(observation)
         val boundCount = listOf(paymentUp, configurationUp, entryUp).count { it }
-        val failureText = failures.entries.joinToString { "${it.key}=${it.value.code}" }
+        // A plane that is connected now must not keep an earlier connect failure in the diagnostic.
+        val failureText = failures.entries
+            .filter { (plane, _) -> !supervisor.isConnected(plane) }
+            .joinToString { "${it.key}=${it.value.code}" }
         publish(
             snapshot.copy(
                 state = state,

@@ -49,4 +49,11 @@ object Money {
         }
         return minor
     }
+
+    /** Display text for a stored minor-unit amount, for example 500000 NGN -> 5000.00 NGN. */
+    fun formatMinor(amountMinor: Long, currencyCode: String): String {
+        val digits = exponentOf(currencyCode)
+        val major = BigDecimal.valueOf(amountMinor).movePointLeft(digits).setScale(digits).toPlainString()
+        return "$major ${currencyCode.trim().uppercase()}"
+    }
 }

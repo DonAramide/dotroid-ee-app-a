@@ -134,7 +134,7 @@ class PayFragment : Fragment() {
             if (ledgerGate is LedgerGate.Blocked) append(" · BLOCKED ${ledgerGate.reason}: ${ledgerGate.detail}")
             payFlow.ledger.obligations().forEach { o ->
                 val tx = o.transaction
-                append("\n· ${tx.requestId} ${tx.transactionType} ${tx.amountMinor} ${tx.currency} ${tx.merchantId}/${tx.terminalId} ${tx.status} → ${o.state}")
+                append("\n· ${tx.requestId} ${tx.transactionType} ${com.dotroid.ee.integrationlab.model.Money.formatMinor(tx.amountMinor, tx.currency)} ${tx.merchantId}/${tx.terminalId} ${tx.status} → ${o.state}")
             }
             if (paymentLink == PlaneLinkState.RECONNECTING) append("\nPayment plane reconnecting… Submit is paused.")
         }
@@ -329,7 +329,7 @@ class PayFragment : Fragment() {
         val attestedClosure = result.paymentStatus?.status == StatusClassifier.CLOSED_SYNTHETIC_NO_FINANCIAL_EFFECT
         val verdictText = when (inquiry.verdict) {
             StatusVerdict.TERMINAL -> if (attestedClosure) {
-                "Closed by maker-checker attestation as a LAB synthetic run with no financial effect. This is NOT an approval."
+                "Closed with no financial effect. This is NOT an approval."
             } else {
                 "Terminal outcome confirmed by App B."
             }
