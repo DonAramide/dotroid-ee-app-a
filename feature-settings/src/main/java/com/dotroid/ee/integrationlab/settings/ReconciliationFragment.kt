@@ -1,40 +1,42 @@
 package com.dotroid.ee.integrationlab.settings
 
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.dotroid.ee.integrationlab.common.ConsoleLine
 import com.dotroid.ee.integrationlab.common.ConsoleScreen
+import com.dotroid.ee.integrationlab.ipc.AttestationChallengeParser
 import com.dotroid.ee.integrationlab.ipc.GatewayHost
 import com.dotroid.ee.integrationlab.model.AttestationInput
-import com.dotroid.ee.integrationlab.model.AttestationStepResult
 import com.dotroid.ee.integrationlab.model.ExecutionMode
 import com.dotroid.ee.integrationlab.model.ReconciliationOutcome
 import com.dotroid.ee.integrationlab.model.ReconciliationRecordView
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * LAB only. Read-only view of the EE reconciliation report (verdict per unresolved record, no card
- * data) plus the two-operator maker-checker attestation. The maker step only records a pending
- * request at the EE; nothing closes until a different operator approves it as checker. The app
- * never fills in operator ids and never approves on its own.
+ * LAB only. Read-only reconciliation report plus authenticated attestation: the operator requests a
+ * device challenge, hands it to Quasar, then pastes the signed approval token. Free-text maker and
+ * checker ids are not accepted.
  */
 class ReconciliationFragment : Fragment() {
     private var screen: ConsoleScreen? = null
     private var records: List<ReconciliationRecordView> = emptyList()
     private val selected = linkedSetOf<String>()
-    private var lastPendingRequestId: String? = null
-    private var lastMakerId: String? = null
+    private var lastChallenge: AttestationChallengeParser.Challenge? = null
     private var busy = false
 
     private val gateway get() = (requireActivity().application as GatewayHost).gateway
@@ -45,20 +47,20 @@ class ReconciliationFragment : Fragment() {
         console.title.text = "RECONCILIATION (LAB)"
         console.input.hint = "Filter by request id, status or verdict"
         console.primary.text = "Refresh report"
-        console.secondary.text = "Maker: journal"
-        console.tertiary.text = "Maker: historical"
-        console.extra.text = "Checker: approve"
+        console.secondary.text = "Request historical attestation"
+        console.tertiary.text = "Request journal-proven attestation"
+        console.extra.text = "Submit approval token"
         console.primary.setOnClickListener { refresh() }
-        console.secondary.setOnClickListener { makerJournalProven() }
-        console.tertiary.setOnClickListener { makerHistorical() }
-        console.extra.setOnClickListener { checker() }
+        console.secondary.setOnClickListener { requestChallenge("HISTORICAL_EVIDENCE_ATTESTED") }
+        console.tertiary.setOnClickListener { requestChallenge("JOURNAL_PROVEN_SYNTHETIC") }
+        console.extra.setOnClickListener { submitToken() }
         console.adapter.onClick = { line -> toggle(line.id) }
         console.input.addTextChangedListener(com.dotroid.ee.integrationlab.common.SimpleWatcher { render() })
         if (gateway.mode != ExecutionMode.LAB_BINDER) {
             console.body.text = "Reconciliation needs the LAB Binder build. Nothing was requested."
             listOf(console.primary, console.secondary, console.tertiary, console.extra).forEach { it.isEnabled = false }
         } else {
-            console.body.text = "Read-only report from the EE. Tap rows to preselect request ids for a maker request."
+            console.body.text = "Read-only report from the EE. Tap rows to preselect request ids for a challenge."
             refresh()
         }
         return console.root
@@ -127,81 +129,64 @@ class ReconciliationFragment : Fragment() {
         render()
     }
 
-    private fun makerJournalProven() {
-        val ids = field("Request ids (comma separated)", selected.joinToString(","))
-        val evidence = field("Evidence reference (sha256 hex)")
-        val maker = field("Maker operator id")
-        form("Maker: journal-proven synthetic attestation", ids, evidence, maker) {
-            val requestIds = AttestationInput.parseRequestIds(ids.text.toString())
-            val evidenceRef = evidence.text.toString().trim()
-            val makerId = maker.text.toString().trim()
-            AttestationInput.makerProblem(requestIds, listOf(evidenceRef), makerId)?.let { return@form show(it) }
-            viewLifecycleOwner.lifecycleScope.launch {
-                onMaker(makerId, gateway.requestSyntheticAttestation(requestIds, evidenceRef, makerId))
-            }
-        }
-    }
-
-    private fun makerHistorical() {
+    private fun requestChallenge(reason: String) {
         val ids = field("Request ids (comma separated)", selected.joinToString(","))
         val apk = field("Creating APK sha256")
         val assessment = field("Assessment document sha256")
-        val perRequest = field("Per-request evidence sha256")
-        val maker = field("Maker operator id")
-        form("Maker: historical-evidence attestation", ids, apk, assessment, perRequest, maker) {
+        val evidence = field("Per-request evidence sha256")
+        form("Request attestation challenge", ids, apk, assessment, evidence) {
             val requestIds = AttestationInput.parseRequestIds(ids.text.toString())
-            val hashes = listOf(apk, assessment, perRequest).map { it.text.toString().trim() }
-            val makerId = maker.text.toString().trim()
-            AttestationInput.makerProblem(requestIds, hashes, makerId)?.let { return@form show(it) }
+            val hashes = listOf(apk, assessment, evidence).map { it.text.toString().trim() }
+            AttestationInput.challengeProblem(requestIds, hashes)?.let { return@form show(it) }
             viewLifecycleOwner.lifecycleScope.launch {
-                onMaker(makerId, gateway.requestHistoricalEvidenceAttestation(requestIds, hashes[0], hashes[1], hashes[2], makerId))
+                val step = gateway.requestAttestationChallenge(requestIds, reason, hashes[0], hashes[1], hashes[2])
+                val challenge = AttestationChallengeParser.parse(step.detail)
+                if (step.success && challenge != null) {
+                    lastChallenge = challenge
+                    showChallenge(challenge)
+                } else {
+                    show("Challenge refused: ${step.errorCode} ${step.detail}\nNo record has changed.")
+                }
             }
         }
     }
 
-    private fun onMaker(makerId: String, step: AttestationStepResult) {
-        if (step.success && step.pendingRequestId != null) {
-            lastPendingRequestId = step.pendingRequestId
-            lastMakerId = makerId
-            show(
-                "Pending attestation recorded at the EE by maker $makerId.\nPending id ${step.pendingRequestId}\n" +
-                    "No record has changed. A different operator must approve it as checker within 15 minutes.",
-            )
-        } else {
-            show("Maker request refused: ${step.errorCode} ${step.detail}\nNo record has changed.")
+    private fun showChallenge(c: AttestationChallengeParser.Challenge) {
+        val layout = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 16, 48, 0)
+            addView(android.widget.TextView(requireContext()).apply {
+                text = "pendingRequestId ${c.pendingRequestId}\nnonce ${c.challengeNonce}\n" +
+                    "requestIdsSha256 ${c.requestIdsSha256}\nserial ${c.deviceSerial}\n" +
+                    "reason ${c.reason} · count ${c.requestCount}\nNothing has closed. Hand this challenge to Quasar."
+            })
+            qrBitmap(c.rawJson)?.let { bmp ->
+                addView(ImageView(requireContext()).apply { setImageBitmap(bmp) })
+            }
         }
+        AlertDialog.Builder(requireContext())
+            .setTitle("Attestation challenge")
+            .setView(layout)
+            .setPositiveButton("Close", null)
+            .show()
     }
 
-    private fun checker() {
-        val pending = field("Pending attestation id", lastPendingRequestId.orEmpty())
-        val checker = field("Checker operator id (not the maker)")
-        form("Checker: approve attestation", pending, checker) {
-            val pendingId = pending.text.toString().trim()
-            val checkerId = checker.text.toString().trim()
-            AttestationInput.checkerProblem(pendingId, checkerId, lastMakerId.takeIf { pendingId == lastPendingRequestId })
-                ?.let { return@form show(it) }
-            AlertDialog.Builder(requireContext())
-                .setTitle("Confirm approval")
-                .setMessage(
-                    "Checker $checkerId approves pending attestation $pendingId. The EE re-checks eligibility and closes " +
-                        "each record as CLOSED_SYNTHETIC_NO_FINANCIAL_EFFECT. This is not an approval of any payment.",
-                )
-                .setPositiveButton("Approve") { _, _ ->
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        val step = gateway.approveSyntheticAttestation(pendingId, checkerId)
-                        if (step.success) {
-                            lastPendingRequestId = null
-                            lastMakerId = null
-                            selected.clear()
-                            show("Approved by checker $checkerId. The EE appended RECONCILIATION_ATTESTED; refresh to see the result.")
-                            refresh()
-                        } else {
-                            show("Checker approval refused: ${step.errorCode} ${step.detail}\nNo record has changed.")
-                        }
-                    }
+    private fun submitToken() {
+        val token = field("Approval token (v1.…)")
+        form("Submit approval token", token) {
+            val raw = token.text.toString().trim()
+            if (raw.isEmpty()) return@form show("Paste the Quasar approval token.")
+            viewLifecycleOwner.lifecycleScope.launch {
+                val step = gateway.submitAttestationApprovalToken(raw)
+                if (step.success) {
+                    lastChallenge = null
+                    selected.clear()
+                    show("Token accepted. The EE appended RECONCILIATION_ATTESTED; refresh to see the result.")
+                    refresh()
+                } else {
+                    show("Token refused: ${step.errorCode} ${step.detail}\nNo record has changed.")
                 }
-                .setNegativeButton("Cancel", null)
-                .show()
+            }
         }
     }
 
@@ -231,6 +216,17 @@ class ReconciliationFragment : Fragment() {
 
     private fun formatTime(epochMs: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(epochMs))
+
+    private fun qrBitmap(text: String): Bitmap? = runCatching {
+        val matrix = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 512, 512)
+        val bmp = Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.RGB_565)
+        for (x in 0 until matrix.width) {
+            for (y in 0 until matrix.height) {
+                bmp.setPixel(x, y, if (matrix[x, y]) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
+            }
+        }
+        bmp
+    }.getOrNull()
 
     override fun onDestroyView() {
         screen = null

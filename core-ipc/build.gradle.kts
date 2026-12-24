@@ -21,9 +21,9 @@ dependencies {
     implementation(project(":core-security"))
     implementation(project(":core-diagnostics"))
     implementation(libs.coroutines.android)
-    implementation("com.dotroid.ee:ee-payment-api:0.5.10-r7-lab")
-    implementation("com.dotroid.ee:ee-payment-client:0.5.10-r7-lab")
-    implementation("com.dotroid.ee:ee-ipc-api:0.5.10-r7-lab")
-    implementation("com.dotroid.ee:ee-ipc-client:0.5.10-r7-lab")
+    implementation("com.dotroid.ee:ee-payment-api:0.5.11-r7-lab")
+    implementation("com.dotroid.ee:ee-payment-client:0.5.11-r7-lab")
+    implementation("com.dotroid.ee:ee-ipc-api:0.5.11-r7-lab")
+    implementation("com.dotroid.ee:ee-ipc-client:0.5.11-r7-lab")
     testImplementation(libs.junit)
 }

@@ -111,7 +111,8 @@ class LabIntegrationGatewayPlaneTest {
         assertEquals(SubmitDisposition.NOT_SENT, result.submitDisposition)
         assertTrue(result.error is GatewayError.PlaneNotConnected)
         assertEquals("PLANE_NOT_CONNECTED", result.errorCode)
-        assertEquals(1, factory.links.getValue(Plane.PAYMENT).connectCalls.get())
+        // D2: a failed bind starts the same bounded reconnect watch; submit still stays NOT_SENT.
+        assertTrue(factory.links.getValue(Plane.PAYMENT).connectCalls.get() >= 1)
     }
 
     @Test
@@ -178,6 +179,40 @@ class LabIntegrationGatewayPlaneTest {
         assertTrue(fresh !== stalePayment && fresh.connected)
         assertEquals(2, inspections)
         assertEquals(ConnectionState.CONNECTED, gw.connection.value.state)
+    }
+
+    @Test
+    fun reconnectClearsStaleReconnectingDetailWhenPlanesAreAlive() = runBlocking {
+        val gw = gateway()
+        gw.connect()
+        val entry = factory.links.getValue(Plane.ENTRY)
+        // Hold the entry plane down so the supervisor stays RECONNECTING; otherwise FakeLink
+        // reconnects immediately and the published state never lingers on RECONNECTING.
+        entry.onConnect = { false }
+        entry.die()
+        withTimeout(3_000) { gw.connection.first { it.link(Plane.ENTRY) == PlaneLinkState.RECONNECTING } }
+        entry.onConnect = { true }
+        entry.connected = true
+        entry.alive = true
+        gw.reconnect()
+        assertEquals(PlaneLinkState.CONNECTED, gw.connection.value.link(Plane.ENTRY))
+        assertFalse(gw.connection.value.detail.startsWith("Reconnecting"))
+        assertTrue(gw.connection.value.detail.contains("all planes answered") || gw.connection.value.entryConnected)
+        assertEquals(ConnectionState.CONNECTED, gw.connection.value.state)
+    }
+
+    @Test
+    fun initialEntryConnectIsRetriedAndDoesNotSubmitAPayment() = runBlocking {
+        var attempts = 0
+        factory.configure = {
+            if (it.plane == Plane.ENTRY) it.onConnect = { ++attempts >= 3 }
+        }
+        val gw = gateway()
+        gw.connect()
+        withTimeout(3_000) { gw.connection.first { it.entryConnected } }
+        assertTrue(attempts >= 3)
+        assertEquals(ConnectionState.CONNECTED, gw.connection.value.state)
+        assertTrue(factory.links.getValue(Plane.PAYMENT).connected)
     }
 
     @Test

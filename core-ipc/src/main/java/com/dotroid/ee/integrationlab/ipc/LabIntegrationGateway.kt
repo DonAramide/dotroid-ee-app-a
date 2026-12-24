@@ -692,7 +692,13 @@ class LabIntegrationGateway(
             trustVerified && Plane.entries.all { supervisor.link(it) != null && supervisor.isAlive(it) }
         }
         if (allAlive) {
-            publish(mutableConnection.value.copy(detail = "Reconnect: all planes answered. Nothing was rebound."))
+            supervisor.acknowledgeLivePlanes()
+            mutex.withLock { publishPlaneSummaryLocked(emptyMap()) }
+            publish(
+                mutableConnection.value.copy(
+                    detail = "Reconnect: all planes answered. Nothing was rebound.",
+                ),
+            )
             return
         }
         // A dead or missing binder: drop every client and bind from scratch, re-verifying trust.
@@ -829,6 +835,27 @@ class LabIntegrationGateway(
             it.approveSyntheticAttestation(pendingRequestId, checkerId)
         }
 
+    override suspend fun requestAttestationChallenge(
+        requestIds: List<String>,
+        reason: String,
+        creatingApkSha256: String,
+        assessmentSha256: String,
+        perRequestEvidenceSha256: String,
+    ): AttestationStepResult = attestationStep("requestAttestationChallenge", EeProtocolGate.MIN_AUTHENTICATED_ATTESTATION_PROTOCOL) {
+        it.requestAttestationChallenge(requestIds, reason, creatingApkSha256, assessmentSha256, perRequestEvidenceSha256)
+    }.let { step ->
+        if (!step.success) step
+        else {
+            val pending = AttestationChallengeParser.pendingRequestId(step.detail)
+            step.copy(pendingRequestId = pending, detail = step.detail)
+        }
+    }
+
+    override suspend fun submitAttestationApprovalToken(token: String): AttestationStepResult =
+        attestationStep("submitAttestationApprovalToken", EeProtocolGate.MIN_AUTHENTICATED_ATTESTATION_PROTOCOL) {
+            it.submitAttestationApprovalToken(token)
+        }
+
     private suspend fun attestationStep(
         methodName: String,
         minProtocol: Int,
@@ -847,11 +874,20 @@ class LabIntegrationGateway(
                 )
             } else {
                 val op = call(payment)
+                val challenge = methodName == "requestAttestationChallenge"
                 AttestationStepResult(
                     success = op.success,
-                    pendingRequestId = op.state.takeIf { op.success && methodName.startsWith("request") && it.isNotBlank() },
+                    pendingRequestId = when {
+                        !op.success || op.state.isNullOrBlank() -> null
+                        challenge -> AttestationChallengeParser.pendingRequestId(op.state)
+                        methodName.startsWith("request") -> op.state
+                        else -> null
+                    },
                     errorCode = if (op.success) "OK" else op.errorCode.toString(),
-                    detail = op.errorMessage.ifBlank { "state=${op.state}" },
+                    detail = when {
+                        op.success && challenge -> op.state.orEmpty()
+                        else -> op.errorMessage.ifBlank { "state=${op.state}" }
+                    },
                 )
             }
         } catch (cancel: CancellationException) {
@@ -1286,10 +1322,12 @@ class LabIntegrationGateway(
                     else -> ConnectionState.PARTIALLY_CONNECTED
                 }
             },
-            detail = if (linkDriven && reconnecting.isNotEmpty()) {
-                "Reconnecting ${reconnecting.joinToString()}. No financial request is resent on reconnect."
-            } else {
-                snapshot.detail
+            detail = when {
+                linkDriven && reconnecting.isNotEmpty() ->
+                    "Reconnecting ${reconnecting.joinToString()}. No financial request is resent on reconnect."
+                linkDriven && snapshot.detail.startsWith("Reconnecting ") ->
+                    "Planes up: $upCount of 3. payment=$paymentUp configuration=$configurationUp entry=$entryUp."
+                else -> snapshot.detail
             },
         )
     }

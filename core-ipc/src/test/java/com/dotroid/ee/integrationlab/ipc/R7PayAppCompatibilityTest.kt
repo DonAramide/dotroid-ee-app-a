@@ -212,6 +212,17 @@ class R7PayAppCompatibilityTest {
     }
 
     @Test
+    fun attestationChallengeParserReadsDisplayFields() {
+        val json = """{"typ":"dotroid.ee.attestation-challenge/1","pendingRequestId":"0b0c8f5e-2d0a-4b7e-9d43-3f5c1b6a7e10","challengeNonce":"${"ab".repeat(32)}","deviceSerial":"HE8558H000567","reason":"HISTORICAL_EVIDENCE_ATTESTED","requestIds":["a"],"requestIdsSha256":"${"cd".repeat(32)}","requestCount":1,"creatingApkSha256":"${"11".repeat(32)}","assessmentSha256":"${"22".repeat(32)}","perRequestEvidenceSha256":"${"33".repeat(32)}","keyIds":["lab-attest-1-test"],"eeServiceVersion":"0.5.11-r7-lab","createdAt":"2026-12-24T12:00:00Z","expiresAt":"2026-12-24T12:30:00Z"}"""
+        val c = AttestationChallengeParser.parse(json)!!
+        assertEquals("0b0c8f5e-2d0a-4b7e-9d43-3f5c1b6a7e10", c.pendingRequestId)
+        assertEquals("HE8558H000567", c.deviceSerial)
+        assertEquals(1, c.requestCount)
+        assertNull(AttestationChallengeParser.parse("{}"))
+        assertEquals(1006, EeProtocolGate.MIN_AUTHENTICATED_ATTESTATION_PROTOCOL)
+    }
+
+    @Test
     fun reconciliationErrorsAndGarbageAreFailuresNeverAnEmptyReport() {
         val error = ReconciliationReportParser.parse("{\"schemaVersion\":1,\"error\":\"UNAUTHORIZED\",\"message\":\"missing PAYMENT_STATUS_READ\"}")
         assertEquals("UNAUTHORIZED", (error as ReconciliationOutcome.Failed).code)

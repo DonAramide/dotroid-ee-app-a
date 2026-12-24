@@ -166,7 +166,34 @@ class PlaneSupervisorTest {
         assertTrue(failures[Plane.CONFIGURATION] is GatewayError.ServiceIdentityMismatch)
         assertTrue(failures[Plane.ENTRY] is GatewayError.ProtocolMismatch)
         assertTrue(sup.lastError(Plane.PAYMENT) is GatewayError.BindTimeout)
-        assertEquals(PlaneLinkState.DISCONNECTED, sup.states.value[Plane.PAYMENT])
+        assertEquals(PlaneLinkState.RECONNECTING, sup.states.value[Plane.PAYMENT])
+    }
+
+    @Test
+    fun initialConnectFailureIsRetriedWithBackoffWithoutAFinancialCall() = runBlocking {
+        val sup = supervisor()
+        val entry = FakeLink(Plane.ENTRY, selfReconnecting = false).also(sup::register)
+        var attempts = 0
+        entry.onConnect = { ++attempts >= 3 }
+        val failures = sup.connect(listOf(Plane.ENTRY))
+        assertTrue(failures.containsKey(Plane.ENTRY))
+        assertEquals(PlaneLinkState.RECONNECTING, sup.states.value[Plane.ENTRY])
+        sup.states.awaitLink(Plane.ENTRY, PlaneLinkState.CONNECTED)
+        assertTrue(attempts >= 3)
+        assertTrue(entry.connectCalls.get() >= 3)
+    }
+
+    @Test
+    fun acknowledgeLivePlanesClearsAStaleReconnectingState() = runBlocking {
+        val sup = supervisor()
+        val entry = FakeLink(Plane.ENTRY, selfReconnecting = false).also(sup::register)
+        sup.connect(listOf(Plane.ENTRY))
+        entry.die()
+        assertEquals(PlaneLinkState.RECONNECTING, sup.states.value[Plane.ENTRY])
+        entry.connected = true
+        entry.alive = true
+        sup.acknowledgeLivePlanes()
+        assertEquals(PlaneLinkState.CONNECTED, sup.states.value[Plane.ENTRY])
     }
 
     @Test

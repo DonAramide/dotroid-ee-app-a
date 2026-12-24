@@ -118,7 +118,10 @@ class PlaneSupervisor(
             } else {
                 lastErrors[plane] = error
                 failures[plane] = error
-                if (states.value[plane] != PlaneLinkState.RECONNECTING) setState(plane, PlaneLinkState.DISCONNECTED)
+                // Initial bind can fail while the EE process is still starting (R7-R1 D2). Retry with
+                // the same backoff used after a loss, inside the reconnect window. Never a financial call.
+                setState(plane, PlaneLinkState.RECONNECTING)
+                startWatch(link, retryConnect = true)
             }
         }
         failures
@@ -138,11 +141,30 @@ class PlaneSupervisor(
         val plane = link.plane
         if (links[plane] !== link || wanted[plane] != true) return
         setState(plane, PlaneLinkState.RECONNECTING)
-        val job = scope.launch(ioDispatcher) { watch(link) }
-        monitors.put(plane, job)?.cancel()
+        startWatch(link, retryConnect = !link.selfReconnecting)
     }
 
-    private suspend fun watch(link: PlaneLink) {
+    /**
+     * Marks every live plane CONNECTED. Used when Reconnect finds every binder answering so the
+     * published link state cannot stay RECONNECTING after the planes have recovered (R7-R1 D1).
+     */
+    fun acknowledgeLivePlanes() {
+        for (plane in Plane.entries) {
+            val link = links[plane] ?: continue
+            if (runCatching { link.isAlive() }.getOrDefault(false)) {
+                monitors.remove(plane)?.cancel()
+                lastErrors.remove(plane)
+                setState(plane, PlaneLinkState.CONNECTED)
+            }
+        }
+    }
+
+    private fun startWatch(link: PlaneLink, retryConnect: Boolean) {
+        val job = scope.launch(ioDispatcher) { watch(link, retryConnect) }
+        monitors.put(link.plane, job)?.cancel()
+    }
+
+    private suspend fun watch(link: PlaneLink, retryConnect: Boolean) {
         val plane = link.plane
         val deadline = System.currentTimeMillis() + reconnectWindowMs
         var backoff = initialBackoffMs
@@ -152,7 +174,7 @@ class PlaneSupervisor(
                 setState(plane, PlaneLinkState.CONNECTED)
                 return
             }
-            if (link.selfReconnecting) {
+            if (link.selfReconnecting && !retryConnect) {
                 delay(pollMs)
             } else {
                 val restored = runCatching { link.connect() }.getOrDefault(false) && link.isConnected()

@@ -15,6 +15,8 @@ object EeProtocolGate {
     const val MIN_RECONCILIATION_PROTOCOL = 1004
     /** Historical-evidence maker step (EE v1.5). */
     const val MIN_HISTORICAL_ATTESTATION_PROTOCOL = 1005
+    /** Authenticated challenge + approval token (EE v1.6). */
+    const val MIN_AUTHENTICATED_ATTESTATION_PROTOCOL = 1006
 
     fun submitRefusal(negotiatedProtocol: Int): GatewayError.ProtocolMismatch? =
         if (negotiatedProtocol >= MIN_SUBMIT_PROTOCOL) {

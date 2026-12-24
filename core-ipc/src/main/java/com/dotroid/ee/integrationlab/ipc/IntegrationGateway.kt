@@ -71,6 +71,19 @@ interface IntegrationGateway {
     /** Checker step; the EE requires a checker different from the maker. */
     suspend fun approveSyntheticAttestation(pendingRequestId: String, checkerId: String): AttestationStepResult =
         AttestationStepResult(false, null, "UNSUPPORTED", "No EE attestation in this mode.")
+
+    /** Protocol 1006: ask the EE for a challenge. [AttestationStepResult.detail] is the challenge JSON. */
+    suspend fun requestAttestationChallenge(
+        requestIds: List<String>,
+        reason: String,
+        creatingApkSha256: String,
+        assessmentSha256: String,
+        perRequestEvidenceSha256: String,
+    ): AttestationStepResult = AttestationStepResult(false, null, "UNSUPPORTED", "No EE attestation in this mode.")
+
+    /** Protocol 1006: submit a Quasar-signed approval token. */
+    suspend fun submitAttestationApprovalToken(token: String): AttestationStepResult =
+        AttestationStepResult(false, null, "UNSUPPORTED", "No EE attestation in this mode.")
 }
 
 interface GatewayHost {

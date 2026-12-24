@@ -28,4 +28,5 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.coroutines.android)
+    implementation("com.google.zxing:core:3.5.3")
 }

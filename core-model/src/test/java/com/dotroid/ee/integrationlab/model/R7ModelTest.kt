@@ -67,4 +67,12 @@ class R7ModelTest {
         assertNotNull(AttestationInput.checkerProblem("", "checker.b", null))
         assertEquals(listOf("r1", "r2"), AttestationInput.parseRequestIds(" r1, r2\nr1 "))
     }
+
+    @Test
+    fun challengeInputNeedsIdsAndHashesAndNoOperatorId() {
+        val sha = "a".repeat(64)
+        assertNull(AttestationInput.challengeProblem(listOf("r1"), listOf(sha, sha, sha)))
+        assertNotNull(AttestationInput.challengeProblem(emptyList(), listOf(sha, sha, sha)))
+        assertNotNull(AttestationInput.challengeProblem(listOf("r1"), listOf(sha, "nope", sha)))
+    }
 }

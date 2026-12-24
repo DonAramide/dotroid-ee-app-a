@@ -63,6 +63,14 @@ object AttestationInput {
         raw.split(',', '\n', ' ', ';').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
     /** Null when the maker input is acceptable, otherwise the reason it is not sent. */
+    /** Challenge input: ids and the three evidence hashes. No operator id is typed on the device. */
+    fun challengeProblem(requestIds: List<String>, evidenceRefs: List<String>): String? = when {
+        requestIds.isEmpty() -> "At least one request id is required."
+        requestIds.size > MAX_RECORDS_PER_REQUEST -> "At most $MAX_RECORDS_PER_REQUEST request ids per attestation."
+        evidenceRefs.any { !isSha256Hex(it) } -> "Evidence references must be lowercase sha256 hex (64 characters)."
+        else -> null
+    }
+
     fun makerProblem(requestIds: List<String>, evidenceRefs: List<String>, makerId: String): String? = when {
         requestIds.isEmpty() -> "At least one request id is required."
         requestIds.size > MAX_RECORDS_PER_REQUEST -> "At most $MAX_RECORDS_PER_REQUEST request ids per attestation."
