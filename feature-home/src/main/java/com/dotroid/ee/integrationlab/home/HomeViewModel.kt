@@ -19,6 +19,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun connect() = viewModelScope.launch { gateway.connect() }
     fun disconnect() = viewModelScope.launch { gateway.disconnect() }
+    fun reconnect() = viewModelScope.launch { gateway.reconnect() }
 
     fun stateColor(state: ConnectionState, authentic: Boolean): Int = when {
         state == ConnectionState.CONNECTED && authentic -> Color.parseColor("#22C55E")

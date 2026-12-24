@@ -1,0 +1,8 @@
+9abe88ee1db1b78652fd55444c8fae5152e435e2af5f1883318f0fb6043f0dc9  maven/com/dotroid/ee/ee-ipc-api/0.5.10-r7-lab/ee-ipc-api-0.5.10-r7-lab.aar
+53adbbc38b1f6de41e4d9bf51581757b91e5fca0c637c6b3223b8cfa21e619f4  maven/com/dotroid/ee/ee-ipc-api/0.5.10-r7-lab/ee-ipc-api-0.5.10-r7-lab.pom
+bca376f402b4fef3c5aaf8fcc89845e68db7c5e6cd0116221b7a82a1a759d0fc  maven/com/dotroid/ee/ee-ipc-client/0.5.10-r7-lab/ee-ipc-client-0.5.10-r7-lab.aar
+2ff4cc1e6e24722c24b21cd02799ccf9d691b79cf1409d120358fa804a2340f5  maven/com/dotroid/ee/ee-ipc-client/0.5.10-r7-lab/ee-ipc-client-0.5.10-r7-lab.pom
+0d2d81139b41387b2c712896da4d040b09cbbfc389f17af068d7b0ca898b6df5  maven/com/dotroid/ee/ee-payment-api/0.5.10-r7-lab/ee-payment-api-0.5.10-r7-lab.aar
+0f9bfaa7c4d09aba4540e923400e3b9dae7bc5699f2dec30be9fe89cb6068e05  maven/com/dotroid/ee/ee-payment-api/0.5.10-r7-lab/ee-payment-api-0.5.10-r7-lab.pom
+eeb03f80d09712795fc8335f9a1f4c6cf4ccd2115741905b2ac07bc5e408445f  maven/com/dotroid/ee/ee-payment-client/0.5.10-r7-lab/ee-payment-client-0.5.10-r7-lab.aar
+91278e9701a865cf75f05b776775b5420bfa4847915c234ce86799c224fbd26f  maven/com/dotroid/ee/ee-payment-client/0.5.10-r7-lab/ee-payment-client-0.5.10-r7-lab.pom

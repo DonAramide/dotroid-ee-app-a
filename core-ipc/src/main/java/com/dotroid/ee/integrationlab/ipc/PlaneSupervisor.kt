@@ -27,6 +27,12 @@ interface PlaneLink {
 
     fun isConnected(): Boolean
 
+    /**
+     * Connected and answering a cheap read-only call. A binder whose host process is gone can still
+     * look connected until Android reports the loss. Blocks; never call on the main thread.
+     */
+    fun isAlive(): Boolean = isConnected()
+
     /** Blocks until bound and validated. Never call on the main thread. Throws SDK errors or [GatewayError]. */
     fun connect(): Boolean
 
@@ -74,6 +80,9 @@ class PlaneSupervisor(
     }
 
     fun isConnected(plane: Plane): Boolean = links[plane]?.isConnected() == true
+
+    /** Blocking liveness probe; see [PlaneLink.isAlive]. */
+    fun isAlive(plane: Plane): Boolean = runCatching { links[plane]?.isAlive() == true }.getOrDefault(false)
 
     fun lastError(plane: Plane): GatewayError? = lastErrors[plane]
 

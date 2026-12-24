@@ -11,4 +11,5 @@ interface LabNavigator {
     fun openDiagnostics()
     fun openEntry()
     fun openGuide()
+    fun openReconciliation()
 }

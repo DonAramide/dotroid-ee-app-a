@@ -10,7 +10,9 @@ import androidx.lifecycle.lifecycleScope
 import com.dotroid.ee.integrationlab.ipc.FlowSubmitResult
 import com.dotroid.ee.integrationlab.ipc.GatewayHost
 import com.dotroid.ee.integrationlab.ipc.InquiryResult
+import com.dotroid.ee.integrationlab.ipc.LabIntegrationGateway
 import com.dotroid.ee.integrationlab.ipc.PaymentFlow
+import com.dotroid.ee.integrationlab.model.AdmissionRefusals
 import com.dotroid.ee.integrationlab.model.BlockReason
 import com.dotroid.ee.integrationlab.model.ConnectionSnapshot
 import com.dotroid.ee.integrationlab.model.EeDiscoveryOutcome
@@ -21,6 +23,7 @@ import com.dotroid.ee.integrationlab.model.Plane
 import com.dotroid.ee.integrationlab.model.PlaneLinkState
 import com.dotroid.ee.integrationlab.model.ProcessorPresentation
 import com.dotroid.ee.integrationlab.model.QuickMicBoundary
+import com.dotroid.ee.integrationlab.model.StatusClassifier
 import com.dotroid.ee.integrationlab.model.StatusVerdict
 import com.dotroid.ee.integrationlab.model.SubmitDisposition
 import com.dotroid.ee.integrationlab.model.TransactionCatalogue
@@ -115,7 +118,11 @@ class PayFragment : Fragment() {
         screen.requestId.text = if (awaitingDiscovery) {
             "No request id yet: waiting for EE discovery of unresolved transactions."
         } else {
-            "Request ${record.requestId}\nCorrelation ${record.correlationId}"
+            "Request ${record.requestId}\n" + if (record.phase == com.dotroid.ee.integrationlab.model.RequestPhase.READY) {
+                "Correlation ID: a new one is assigned when PAY is pressed"
+            } else {
+                "Correlation ID: ${record.correlationId}"
+            }
         }
         screen.requestState.text = buildString {
             append("Request state ${record.phase} · attempts ${record.attempts}")
@@ -164,6 +171,11 @@ class PayFragment : Fragment() {
                         SubmitDisposition.OUTCOME_UNKNOWN, SubmitDisposition.CONFLICT ->
                             showInquiry(payFlow.inquire(), "Automatic status inquiry after uncertain submit")
                         SubmitDisposition.REJECTED_BY_SERVICE -> rotateAfterResolution(payFlow)
+                        SubmitDisposition.ACCEPTED ->
+                            if (outcome.result.sanitized[LabIntegrationGateway.LAUNCH_REQUIRED_KEY] == "true") {
+                                val entry = gateway().beginCardEntry(outcome.record.requestId, outcome.record.correlationId)
+                                binding?.payResult?.append("\n\nCard entry: ${entry.category} ${entry.errorCode}\n${entry.message}")
+                            }
                         else -> Unit
                     }
                 }
@@ -241,9 +253,11 @@ class PayFragment : Fragment() {
             SubmitDisposition.CONFLICT -> "App B reports a conflicting payload for this request id. Outcome unresolved."
             SubmitDisposition.OUTCOME_UNKNOWN ->
                 "Outcome unknown. The same request id is kept; a status inquiry is required before any new payment."
+            SubmitDisposition.ADMISSION_REFUSED -> admissionText(result.sanitized[PaymentFlow.ADMISSION_KEY])
         }
         return listOfNotNull(
             result.sanitized["outcome"] ?: sent.disposition.name,
+            "Correlation ID: ${sent.record.correlationId}",
             "Disposition: ${sent.disposition}",
             "Authoritative: ${result.authoritative}",
             "Category: ${result.category}",
@@ -256,7 +270,20 @@ class PayFragment : Fragment() {
         ).joinToString("\n")
     }
 
-    private fun blockedText(blocked: FlowSubmitResult.Blocked): String = "BLOCKED\n" + when (blocked.reason) {
+    private fun admissionText(refusal: String?): String = "Refused by EE admission ($refusal). Nothing was journaled or executed; " +
+        when (refusal) {
+            AdmissionRefusals.UNRESOLVED_TRANSACTION_EXISTS ->
+                "the EE holds an unresolved transaction for this app. Discovery was re-run; resolve it before any new payment."
+            AdmissionRefusals.RECOVERY_REQUIRED ->
+                "this terminal is blocked by an obligation only an authorised recovery can clear."
+            AdmissionRefusals.ADMISSION_CONFLICT ->
+                "another request holds the terminal. Try again once it has finished."
+            AdmissionRefusals.RECOVERY_AUTHORITY_UNAVAILABLE ->
+                "no recovery authority is configured at the EE."
+            else -> "the EE journal is unavailable. Try again later."
+        } + " The same request id is kept."
+
+    private fun blockedText(blocked: FlowSubmitResult.Blocked): String = "BLOCKED (nothing was sent)\n" + when (blocked.reason) {
         BlockReason.OUTCOME_UNRESOLVED -> "Request ${blocked.requestId} may have reached App B and is unresolved. Query status first."
         BlockReason.STATUS_INQUIRY_REQUIRED -> "A status inquiry for ${blocked.requestId} is required after restart or reconnect."
         BlockReason.ROTATE_REQUIRED -> "Request ${blocked.requestId} is resolved. Use a new request id for a different payload."
@@ -299,8 +326,13 @@ class PayFragment : Fragment() {
     private suspend fun showInquiry(inquiry: InquiryResult, title: String) {
         val payFlow = flow ?: return
         val result = inquiry.result
+        val attestedClosure = result.paymentStatus?.status == StatusClassifier.CLOSED_SYNTHETIC_NO_FINANCIAL_EFFECT
         val verdictText = when (inquiry.verdict) {
-            StatusVerdict.TERMINAL -> "Terminal outcome confirmed by App B."
+            StatusVerdict.TERMINAL -> if (attestedClosure) {
+                "Closed by maker-checker attestation as a LAB synthetic run with no financial effect. This is NOT an approval."
+            } else {
+                "Terminal outcome confirmed by App B."
+            }
             StatusVerdict.IN_PROGRESS -> "In progress at App B. New payments stay blocked."
             StatusVerdict.UNKNOWN -> "UNKNOWN outcome at App B. New payments stay blocked."
             StatusVerdict.NOT_FOUND -> if (inquiry.record.phase.mayHaveReachedService) {
@@ -314,6 +346,7 @@ class PayFragment : Fragment() {
         binding?.payResult?.text = listOfNotNull(
             title,
             "Request ${inquiry.requestId}",
+            "Correlation ID: ${inquiry.record.correlationId}",
             "${result.category} ${result.errorCode}",
             result.error?.let { describe(it) },
             result.message,
@@ -321,7 +354,10 @@ class PayFragment : Fragment() {
             "Request state ${inquiry.record.phase}",
             "Activity completion is never treated as financial completion.",
         ).joinToString("\n")
-        if (inquiry.verdict == StatusVerdict.TERMINAL) rotateAfterResolution(payFlow)
+        if (inquiry.verdict == StatusVerdict.TERMINAL) {
+            gateway().releaseCardEntry(inquiry.record.correlationId, "payment_terminal")
+            rotateAfterResolution(payFlow)
+        }
     }
 
     private suspend fun rotateAfterResolution(payFlow: PaymentFlow) {

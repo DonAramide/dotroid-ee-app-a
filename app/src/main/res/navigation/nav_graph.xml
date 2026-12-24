@@ -13,6 +13,10 @@
         android:name="com.dotroid.ee.integrationlab.settings.SettingsFragment"
         android:label="Settings" />
     <fragment
+        android:id="@+id/reconciliationFragment"
+        android:name="com.dotroid.ee.integrationlab.settings.ReconciliationFragment"
+        android:label="Reconciliation (LAB)" />
+    <fragment
         android:id="@+id/payFragment"
         android:name="com.dotroid.ee.integrationlab.pay.PayFragment"
         android:label="Pay" />

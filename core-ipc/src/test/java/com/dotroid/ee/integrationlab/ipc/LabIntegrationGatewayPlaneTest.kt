@@ -163,9 +163,53 @@ class LabIntegrationGatewayPlaneTest {
         assertTrue(restored.paymentConnected)
     }
 
+    @Test
+    fun reconnectWithDeadBinderFallsBackToAFullBind() = runBlocking {
+        val gw = gateway()
+        gw.connect()
+        assertEquals(3, factory.created.get())
+        val stalePayment = factory.links.getValue(Plane.PAYMENT)
+        // The EE process was reclaimed: the SDK still reports connected but nothing answers.
+        stalePayment.alive = false
+        gw.reconnect()
+        assertEquals("every plane is rebuilt", 6, factory.created.get())
+        assertTrue(stalePayment.disconnectCalls.get() >= 1)
+        val fresh = factory.links.getValue(Plane.PAYMENT)
+        assertTrue(fresh !== stalePayment && fresh.connected)
+        assertEquals(2, inspections)
+        assertEquals(ConnectionState.CONNECTED, gw.connection.value.state)
+    }
+
+    @Test
+    fun reconnectWithLiveBindersRebindsNothing() = runBlocking {
+        val gw = gateway()
+        gw.connect()
+        gw.reconnect()
+        assertEquals(3, factory.created.get())
+        assertEquals(1, factory.links.getValue(Plane.PAYMENT).connectCalls.get())
+        assertEquals(ConnectionState.CONNECTED, gw.connection.value.state)
+    }
+
+    @Test
+    fun reconnectAfterEveryPlaneWasDroppedBindsFromScratch() = runBlocking {
+        val gw = gateway()
+        gw.reconnect()
+        assertEquals(3, factory.created.get())
+        assertEquals(ConnectionState.CONNECTED, gw.connection.value.state)
+    }
+
+    @Test
+    fun submitRefusesANonUuidCorrelationIdBeforeAnyBind() = runBlocking {
+        val gw = gateway()
+        val result = gw.submit(draft("req-c1").copy(correlationId = "not-a-uuid"))
+        assertEquals(SubmitDisposition.NOT_SENT, result.submitDisposition)
+        assertEquals("INVALID_ARGUMENT", result.errorCode)
+        assertTrue(factory.links.isEmpty())
+    }
+
     private fun draft(requestId: String) = TransactionDraft(
         requestId = requestId,
-        correlationId = "corr-$requestId",
+        correlationId = "3f0c2a1e-8b7d-4c6e-9a5f-1d2e3f4a5b6c",
         transactionType = "PURCHASE",
         amountMinor = 100L,
         currency = "NGN",

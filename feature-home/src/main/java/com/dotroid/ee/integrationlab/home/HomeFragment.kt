@@ -30,12 +30,7 @@ class HomeFragment : Fragment() {
         screen.roleValue.text = "EE Integration Lab · ${viewModel.role}"
         screen.connectButton.setOnClickListener { viewModel.connect() }
         screen.disconnectButton.setOnClickListener { viewModel.disconnect() }
-        screen.reconnectButton.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                viewModel.disconnect()
-                viewModel.connect()
-            }
-        }
+        screen.reconnectButton.setOnClickListener { viewModel.reconnect() }
         val navigator = requireActivity() as LabNavigator
         screen.settingsButton.setOnClickListener { navigator.openSettings() }
         screen.payButton.setOnClickListener { navigator.openPay() }

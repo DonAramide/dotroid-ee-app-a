@@ -22,12 +22,17 @@ class FakeLink(
     override val selfReconnecting: Boolean = true,
 ) : PlaneLink {
     @Volatile var connected = false
+    /** False simulates a binder that still looks connected but whose host process is gone. */
+    @Volatile var alive = true
     @Volatile var onConnect: () -> Boolean = { true }
     val connectCalls = AtomicInteger()
+    val disconnectCalls = AtomicInteger()
     val connectThreads = CopyOnWriteArrayList<String>()
     private val lossListeners = CopyOnWriteArrayList<() -> Unit>()
 
     override fun isConnected() = connected
+
+    override fun isAlive() = connected && alive
 
     override fun connect(): Boolean {
         connectCalls.incrementAndGet()
@@ -38,6 +43,7 @@ class FakeLink(
     }
 
     override fun disconnect() {
+        disconnectCalls.incrementAndGet()
         connected = false
     }
 
@@ -54,10 +60,12 @@ class FakeLink(
 
 class FakeLinkFactory(private val selfReconnecting: (Plane) -> Boolean = { it != Plane.ENTRY }) : PlaneLinkFactory {
     val links = linkedMapOf<Plane, FakeLink>()
+    val created = AtomicInteger()
     var configure: (FakeLink) -> Unit = {}
 
     override fun create(plane: Plane, approvedCertificateSha256: Set<String>): PlaneLink =
         FakeLink(plane, selfReconnecting(plane)).also {
+            created.incrementAndGet()
             configure(it)
             links[plane] = it
         }

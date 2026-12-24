@@ -50,4 +50,5 @@ class MainActivity : AppCompatActivity(), LabNavigator {
     override fun openDiagnostics() = navigator(R.id.diagnosticsFragment)
     override fun openEntry() = navigator(R.id.entryFragment)
     override fun openGuide() = navigator(R.id.guideFragment)
+    override fun openReconciliation() = navigator(R.id.reconciliationFragment)
 }

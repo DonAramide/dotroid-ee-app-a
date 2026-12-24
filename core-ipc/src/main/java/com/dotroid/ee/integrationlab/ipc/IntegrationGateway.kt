@@ -1,6 +1,8 @@
 package com.dotroid.ee.integrationlab.ipc
 
+import com.dotroid.ee.integrationlab.model.AttestationStepResult
 import com.dotroid.ee.integrationlab.model.ConnectionSnapshot
+import com.dotroid.ee.integrationlab.model.ReconciliationOutcome
 import com.dotroid.ee.integrationlab.model.EeDiscoveryOutcome
 import com.dotroid.ee.integrationlab.model.ExecutionMode
 import com.dotroid.ee.integrationlab.model.ExternalLaunchResult
@@ -28,6 +30,47 @@ interface IntegrationGateway {
     suspend fun launchProductUi(surface: String): ExternalLaunchResult
     fun openExternal(action: String?): ExternalLaunchResult
     fun setPreview(enabled: Boolean)
+
+    /**
+     * Operator Reconnect. Keeps live planes; when any plane's binder is dead or missing it falls back
+     * to a full unbind and bind (trust re-verified). Never issues a financial call.
+     */
+    suspend fun reconnect() {
+        disconnect()
+        connect()
+    }
+
+    /**
+     * After an ACCEPTED submit: opens the card-entry session with operationId = [correlationId] so the
+     * EE PAY screen binds to it, starts detection and launches the EE PAY screen through the engine
+     * launch descriptor. Non-financial; a failure never changes the payment's recorded state.
+     */
+    suspend fun beginCardEntry(requestId: String, correlationId: String): InvocationResult =
+        InvocationResult(false, "NOT_APPLICABLE", "CARD_ENTRY_UNAVAILABLE", "No card entry in this mode.", 0)
+
+    /** Releases the card-entry session opened for [correlationId], if it is still open. */
+    suspend fun releaseCardEntry(correlationId: String, reason: String) = Unit
+
+    /** EE protocol 1004 read-only reconciliation report of this app's unresolved records. */
+    suspend fun reconciliationReport(): ReconciliationOutcome =
+        ReconciliationOutcome.Failed("UNSUPPORTED", "No EE reconciliation in this mode.")
+
+    /** Maker step (journal-proven synthetic attestation). Records a pending request at the EE only. */
+    suspend fun requestSyntheticAttestation(requestIds: List<String>, evidenceRef: String, makerId: String): AttestationStepResult =
+        AttestationStepResult(false, null, "UNSUPPORTED", "No EE attestation in this mode.")
+
+    /** Maker step (R6 historical evidence, EE protocol 1005). Records a pending request at the EE only. */
+    suspend fun requestHistoricalEvidenceAttestation(
+        requestIds: List<String>,
+        creatingApkSha256: String,
+        assessmentSha256: String,
+        perRequestEvidenceSha256: String,
+        makerId: String,
+    ): AttestationStepResult = AttestationStepResult(false, null, "UNSUPPORTED", "No EE attestation in this mode.")
+
+    /** Checker step; the EE requires a checker different from the maker. */
+    suspend fun approveSyntheticAttestation(pendingRequestId: String, checkerId: String): AttestationStepResult =
+        AttestationStepResult(false, null, "UNSUPPORTED", "No EE attestation in this mode.")
 }
 
 interface GatewayHost {

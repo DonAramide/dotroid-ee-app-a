@@ -11,11 +11,13 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.dotroid.ee.integrationlab.common.ConsoleLine
 import com.dotroid.ee.integrationlab.common.ConsoleScreen
+import com.dotroid.ee.integrationlab.common.LabNavigator
 import com.dotroid.ee.integrationlab.common.SimpleWatcher
 import com.dotroid.ee.integrationlab.ipc.GatewayHost
 import com.dotroid.ee.integrationlab.model.ConfigurationCatalog
 import com.dotroid.ee.integrationlab.model.ConfigurationPresets
 import com.dotroid.ee.integrationlab.model.ConfigurationValidator
+import com.dotroid.ee.integrationlab.model.ExecutionMode
 import com.dotroid.ee.integrationlab.model.PropertyType
 import com.dotroid.ee.integrationlab.model.PublicContractCatalog
 import kotlinx.coroutines.launch
@@ -47,7 +49,20 @@ class SettingsFragment : Fragment() {
     private fun render() {
         val console = screen ?: return
         val query = console.input.text?.toString().orEmpty()
-        val lines = ConfigurationCatalog.properties.filter {
+        val lab = (requireActivity().application as GatewayHost).gateway.mode == ExecutionMode.LAB_BINDER
+        val reconciliation = if (lab) {
+            listOf(
+                ConsoleLine(
+                    id = RECONCILIATION_ROW,
+                    title = "LAB · Reconciliation",
+                    subtitle = "Read-only EE reconciliation report and two-operator maker-checker attestation.",
+                    tone = ConsoleLine.Tone.WARNING,
+                ),
+            )
+        } else {
+            emptyList()
+        }
+        val lines = reconciliation + ConfigurationCatalog.properties.filter {
             query.isBlank() || it.name.contains(query, true) || it.group.contains(query, true)
         }.map { property ->
             ConsoleLine(
@@ -62,6 +77,10 @@ class SettingsFragment : Fragment() {
     }
 
     private fun edit(name: String) {
+        if (name == RECONCILIATION_ROW) {
+            (requireActivity() as LabNavigator).openReconciliation()
+            return
+        }
         val property = ConfigurationCatalog.properties.first { it.name == name }
         if (property.type == PropertyType.BOOLEAN) {
             draft[name] = if (draft[name] == "true") "false" else "true"
@@ -143,5 +162,9 @@ class SettingsFragment : Fragment() {
     override fun onDestroyView() {
         screen = null
         super.onDestroyView()
+    }
+
+    private companion object {
+        const val RECONCILIATION_ROW = "__lab_reconciliation__"
     }
 }

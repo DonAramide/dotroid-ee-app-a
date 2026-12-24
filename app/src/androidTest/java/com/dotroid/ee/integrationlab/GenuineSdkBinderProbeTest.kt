@@ -24,7 +24,7 @@ class GenuineSdkBinderProbeTest {
     @Test
     fun sdkArtifactsArePresent() {
         assertTrue(SdkArtifacts.PRESENT)
-        assertTrue(SdkArtifacts.STATUS.contains("0.5.4-e32-lab"))
+        assertTrue(SdkArtifacts.STATUS.contains("0.5.10-r7-lab"))
     }
 
     @Test
@@ -52,7 +52,7 @@ class GenuineSdkBinderProbeTest {
             snap.state != ConnectionState.NOT_INSTALLED,
         )
         assertTrue(snap.certificateTrusted)
-        assertTrue(snap.sdkStatus.contains("0.5.4-e32-lab"))
+        assertTrue(snap.sdkStatus.contains("0.5.10-r7-lab"))
 
         val paymentInfo = PublicContractCatalog.all.first {
             it.interfaceName == "IPaymentService" && it.methodName == "getServiceInfo"

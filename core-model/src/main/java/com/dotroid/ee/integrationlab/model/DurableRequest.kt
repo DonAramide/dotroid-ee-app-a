@@ -17,6 +17,40 @@ enum class SubmitDisposition {
     CONFLICT,
     /** The call may have reached App B but no definitive answer arrived (Binder failure, timeout, lost response). */
     OUTCOME_UNKNOWN,
+    /**
+     * EE protocol 1003 admission refused the request before journaling it: nothing was executed and
+     * the requestId stays unused. Typed reason in [AdmissionRefusals].
+     */
+    ADMISSION_REFUSED,
+}
+
+/** EE v1.3 admission outcomes (PaymentError.category on a REJECTED submit). */
+object AdmissionRefusals {
+    const val UNRESOLVED_TRANSACTION_EXISTS = "UNRESOLVED_TRANSACTION_EXISTS"
+    const val RECOVERY_REQUIRED = "RECOVERY_REQUIRED"
+    const val ADMISSION_CONFLICT = "ADMISSION_CONFLICT"
+    const val RECOVERY_AUTHORITY_UNAVAILABLE = "RECOVERY_AUTHORITY_UNAVAILABLE"
+    const val JOURNAL_UNAVAILABLE = "JOURNAL_UNAVAILABLE"
+
+    val ALL = setOf(
+        UNRESOLVED_TRANSACTION_EXISTS,
+        RECOVERY_REQUIRED,
+        ADMISSION_CONFLICT,
+        RECOVERY_AUTHORITY_UNAVAILABLE,
+        JOURNAL_UNAVAILABLE,
+    )
+
+    /** Refusals that mean the EE holds an obligation App A must rediscover before anything else. */
+    val REQUIRE_REDISCOVERY = setOf(UNRESOLVED_TRANSACTION_EXISTS, RECOVERY_REQUIRED)
+}
+
+/** Per-payment lifecycle correlation ids (UUID v4), shared with the EE PAY screen and dashboards. */
+object PaymentCorrelation {
+    private val UUID_V4 = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+
+    fun newId(): String = java.util.UUID.randomUUID().toString()
+
+    fun isUuidV4(value: String?): Boolean = value != null && UUID_V4.matches(value)
 }
 
 /** Payment-plane status fields relevant to resolution. No card data. */
@@ -37,6 +71,12 @@ enum class StatusVerdict {
 
 object StatusClassifier {
     const val ERROR_NOT_FOUND = 2006
+    /**
+     * EE v1.4: a maker and a different checker attested the record as a LAB synthetic run with no
+     * financial effect. Terminal and resolved, never an approval. The EE keeps the original
+     * submission certainty on the record, so this status is checked before certainty.
+     */
+    const val CLOSED_SYNTHETIC_NO_FINANCIAL_EFFECT = "CLOSED_SYNTHETIC_NO_FINANCIAL_EFFECT"
     private val terminalStatuses = setOf("APPROVED", "DECLINED", "CANCELLED", "FAILED")
     private val inProgressStatuses = setOf("RECEIVED", "ACCEPTED", "WAITING_FOR_CARD", "PROCESSING")
     private val uncertainCertainties = setOf("UNKNOWN", "SUBMISSION_IN_PROGRESS")
@@ -45,6 +85,9 @@ object StatusClassifier {
         val error = observation.errorCode
         if (error == ERROR_NOT_FOUND) return StatusVerdict.NOT_FOUND
         if (error != null && error != 0) return StatusVerdict.QUERY_REJECTED
+        if (observation.status == CLOSED_SYNTHETIC_NO_FINANCIAL_EFFECT && !observation.enquiryRequired) {
+            return StatusVerdict.TERMINAL
+        }
         if (observation.enquiryRequired ||
             observation.status == "UNKNOWN_OUTCOME" ||
             observation.submissionCertainty in uncertainCertainties
@@ -295,6 +338,19 @@ class DurableRequestCoordinator(
         }
     }
 
+    /**
+     * PAY press: gives the payment a fresh correlationId, but only while nothing that could have
+     * reached App B was sent under the current requestId (phase READY). Any other phase keeps the
+     * stored correlationId so an idempotent replay sends exactly the same payload.
+     */
+    fun beginPayment(newCorrelationId: () -> String): PendingRequestRecord = synchronized(lock) {
+        if (recordUnreadable || awaitingDiscovery || statusInquiryRequired || record.phase != RequestPhase.READY) {
+            return record
+        }
+        persist(record.copy(correlationId = newCorrelationId(), updatedEpochMs = clock()))
+        record
+    }
+
     /** Persists SUBMITTING before the Binder call. Returns null when the gate is closed. */
     fun markSubmitting(fingerprint: String): PendingRequestRecord? = synchronized(lock) {
         if (submitGate(fingerprint) !is SubmitGate.Allowed) return null
@@ -312,7 +368,7 @@ class DurableRequestCoordinator(
     fun onSubmitOutcome(disposition: SubmitDisposition): PendingRequestRecord = synchronized(lock) {
         if (record.phase != RequestPhase.SUBMITTING) return record
         val phase = when (disposition) {
-            SubmitDisposition.NOT_SENT -> record.phaseBeforeSubmit ?: RequestPhase.UNRESOLVED
+            SubmitDisposition.NOT_SENT, SubmitDisposition.ADMISSION_REFUSED -> record.phaseBeforeSubmit ?: RequestPhase.UNRESOLVED
             SubmitDisposition.ACCEPTED, SubmitDisposition.DUPLICATE -> RequestPhase.ACCEPTED
             SubmitDisposition.REJECTED_BY_SERVICE -> RequestPhase.CONFIRMED_NOT_SUBMITTED
             SubmitDisposition.CONFLICT, SubmitDisposition.OUTCOME_UNKNOWN -> RequestPhase.UNRESOLVED

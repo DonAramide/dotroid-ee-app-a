@@ -18,6 +18,7 @@ class SdkPaymentLink(val client: PaymentClient) : PlaneLink {
     override val plane = Plane.PAYMENT
     override val selfReconnecting = true
     override fun isConnected() = client.isConnected()
+    override fun isAlive() = client.isConnected() && runCatching { client.getProtocolVersion() }.isSuccess
     override fun connect() = client.connect()
     override fun disconnect() = client.disconnect()
     override fun onLoss(listener: () -> Unit) = client.addDeathListener(listener)
@@ -41,6 +42,8 @@ class SdkEntryLink(val client: EeIpcClient) : PlaneLink {
         private set
 
     override fun isConnected() = client.state() == EeConnectionState.CONNECTED
+
+    override fun isAlive() = isConnected() && runCatching { client.getHealth().success }.getOrDefault(false)
 
     override fun connect(): Boolean {
         val result = client.connect()

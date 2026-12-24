@@ -1,5 +1,6 @@
 package com.dotroid.ee.integrationlab.ipc
 
+import com.dotroid.ee.integrationlab.model.AdmissionRefusals
 import com.dotroid.ee.integrationlab.model.BlockReason
 import com.dotroid.ee.integrationlab.model.DurableRequestCoordinator
 import com.dotroid.ee.integrationlab.model.EeDiscoveryOutcome
@@ -8,6 +9,7 @@ import com.dotroid.ee.integrationlab.model.LedgerGate
 import com.dotroid.ee.integrationlab.model.Obligation
 import com.dotroid.ee.integrationlab.model.OperatorAuthorization
 import com.dotroid.ee.integrationlab.model.OperatorAuthorizer
+import com.dotroid.ee.integrationlab.model.PaymentCorrelation
 import com.dotroid.ee.integrationlab.model.PendingRequestRecord
 import com.dotroid.ee.integrationlab.model.ReconciliationEvidence
 import com.dotroid.ee.integrationlab.model.ReconciliationRecordVerifier
@@ -82,6 +84,7 @@ class PaymentFlow(
     private val port: PaymentPort,
     private val storeDispatcher: CoroutineDispatcher = Dispatchers.IO,
     val ledger: UnresolvedObligationLedger = UnresolvedObligationLedger(),
+    private val newCorrelationId: () -> String = PaymentCorrelation::newId,
 ) {
     private val mutex = Mutex()
 
@@ -92,7 +95,7 @@ class PaymentFlow(
             if (gate is LedgerGate.Blocked) {
                 return@withLock FlowSubmitResult.Blocked(gate.reason, coordinator.current().requestId, gate.requestIds, gate.detail)
             }
-            val current = coordinator.current()
+            val current = withContext(storeDispatcher) { coordinator.beginPayment(newCorrelationId) }
             val draft = build(current.requestId, current.correlationId)
             val fingerprint = draft.fingerprint()
             val marked = withContext(storeDispatcher) { coordinator.markSubmitting(fingerprint) }
@@ -105,6 +108,12 @@ class PaymentFlow(
             // Missing disposition means App A cannot prove what happened: treat as unknown.
             val disposition = result.submitDisposition ?: SubmitDisposition.OUTCOME_UNKNOWN
             val record = withContext(storeDispatcher) { coordinator.onSubmitOutcome(disposition) }
+            if (disposition == SubmitDisposition.ADMISSION_REFUSED &&
+                result.sanitized[ADMISSION_KEY] in AdmissionRefusals.REQUIRE_REDISCOVERY
+            ) {
+                // The EE holds an obligation this app has not seen yet: rediscover (read-only) so the gate closes.
+                discoverLocked()
+            }
             FlowSubmitResult.Sent(record, disposition, result)
         }
 
@@ -206,5 +215,10 @@ class PaymentFlow(
         }
         mintIfClearLocked()
         return InquiryResult(requestId, verdict, result, coordinator.current())
+    }
+
+    companion object {
+        /** Sanitized result key carrying the EE v1.3 admission refusal category. */
+        const val ADMISSION_KEY = "admission"
     }
 }

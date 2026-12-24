@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import com.dotroid.ee.integrationlab.diagnostics.DiagnosticSink
 import com.dotroid.ee.integrationlab.model.AppBIdentity
+import com.dotroid.ee.integrationlab.model.AttestationStepResult
 import com.dotroid.ee.integrationlab.model.ConnectionDecider
 import com.dotroid.ee.integrationlab.model.ConnectionObservation
 import com.dotroid.ee.integrationlab.model.ConnectionSnapshot
@@ -16,10 +17,12 @@ import com.dotroid.ee.integrationlab.model.GatewayError
 import com.dotroid.ee.integrationlab.model.IpcDiagnostic
 import com.dotroid.ee.integrationlab.model.InvocationResult
 import com.dotroid.ee.integrationlab.model.LabTrustConfiguration
+import com.dotroid.ee.integrationlab.model.PaymentCorrelation
 import com.dotroid.ee.integrationlab.model.PaymentStatusObservation
 import com.dotroid.ee.integrationlab.model.Plane
 import com.dotroid.ee.integrationlab.model.PlaneLinkState
 import com.dotroid.ee.integrationlab.model.PublicMethodRecord
+import com.dotroid.ee.integrationlab.model.ReconciliationOutcome
 import com.dotroid.ee.integrationlab.model.Redactor
 import com.dotroid.ee.integrationlab.model.SdkArtifacts
 import com.dotroid.ee.integrationlab.model.SubmitDisposition
@@ -29,9 +32,11 @@ import com.dotroid.ee.integrationlab.security.ServiceResolver
 import com.dotroid.ee.ipc.client.EeIpcClient
 import com.dotroid.ee.payment.ConfigDocument
 import com.dotroid.ee.payment.PaymentErrorCodes
+import com.dotroid.ee.payment.PaymentOperationResult
 import com.dotroid.ee.payment.PaymentTransactionRequest
 import com.dotroid.ee.payment.client.ConfigurationClient
 import com.dotroid.ee.payment.client.PaymentClient
+import com.dotroid.ee.payment.client.toPayIntent
 import com.dotroid.ee.payment.client.toProductUiIntent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -228,7 +233,8 @@ class LabIntegrationGateway(
             withContext(ioDispatcher) {
                 runCatching { payment.getServiceInfo() }.getOrNull()?.let { info ->
                     snapshot = snapshot.copy(
-                        paymentProtocol = "DOTROID_PAYMENT_IPC ${info.protocolVersion}",
+                        paymentProtocol = "DOTROID_PAYMENT_IPC ${info.protocolVersion} (negotiated ${payment.negotiatedProtocolVersion}" +
+                            if (payment.negotiatedProtocolVersion < EeProtocolGate.MIN_SUBMIT_PROTOCOL) ", payments refused: EE too old)" else ")",
                         paymentDescriptor = "IPaymentService",
                     )
                 }
@@ -348,6 +354,7 @@ class LabIntegrationGateway(
             terminalId = draft.terminalId,
             originalRequestId = draft.originalReference,
             businessMetadataJson = draft.description?.let { JSONObject().put("notes", it).toString() },
+            extensionsJson = correlationExtensions(draft.correlationId),
         )
         val safe = Redactor.sanitize(
             mapOf(
@@ -361,8 +368,13 @@ class LabIntegrationGateway(
             ),
         )
         val result = try {
+            if (!PaymentCorrelation.isUuidV4(draft.correlationId)) {
+                throw GatewayError.InvalidArgument("correlationId must be a UUID v4.")
+            }
             ensurePlanes(setOf(Plane.PAYMENT))
-            sendSubmit(requirePayment(), request, safe)
+            val payment = requirePayment()
+            EeProtocolGate.submitRefusal(payment.negotiatedProtocolVersion)?.let { throw it }
+            sendSubmit(payment, request, safe)
         } catch (error: GatewayError) {
             // Raised before the Binder submit transaction was issued.
             notSent(error, safe)
@@ -419,22 +431,25 @@ class LabIntegrationGateway(
                 submitDisposition = SubmitDisposition.OUTCOME_UNKNOWN,
             )
         }
-        val disposition = when (submitted.resultCode) {
-            "ACCEPTED" -> SubmitDisposition.ACCEPTED
-            "DUPLICATE" -> SubmitDisposition.DUPLICATE
-            "REJECTED" -> SubmitDisposition.REJECTED_BY_SERVICE
-            "CONFLICT" -> SubmitDisposition.CONFLICT
+        val admission = EeProtocolGate.admissionRefusal(submitted.resultCode, submitted.error?.code, submitted.error?.category)
+        val disposition = when {
+            admission != null -> SubmitDisposition.ADMISSION_REFUSED
+            submitted.resultCode == "ACCEPTED" -> SubmitDisposition.ACCEPTED
+            submitted.resultCode == "DUPLICATE" -> SubmitDisposition.DUPLICATE
+            submitted.resultCode == "REJECTED" -> SubmitDisposition.REJECTED_BY_SERVICE
+            submitted.resultCode == "CONFLICT" -> SubmitDisposition.CONFLICT
             else -> SubmitDisposition.OUTCOME_UNKNOWN
         }
         val category = when (disposition) {
             SubmitDisposition.ACCEPTED, SubmitDisposition.DUPLICATE -> "PASS"
             SubmitDisposition.REJECTED_BY_SERVICE ->
                 if (submitted.error?.code == PaymentErrorCodes.PAYMENTS_DISABLED) "BLOCKED" else "FAIL"
+            SubmitDisposition.ADMISSION_REFUSED -> "BLOCKED"
             SubmitDisposition.OUTCOME_UNKNOWN -> "UNKNOWN"
             else -> "FAIL"
         }
         val outcome = when (disposition) {
-            SubmitDisposition.REJECTED_BY_SERVICE -> "NOT_SUBMITTED"
+            SubmitDisposition.REJECTED_BY_SERVICE, SubmitDisposition.ADMISSION_REFUSED -> "NOT_SUBMITTED"
             SubmitDisposition.OUTCOME_UNKNOWN -> "UNKNOWN_OUTCOME"
             SubmitDisposition.CONFLICT -> "CONFLICT"
             else -> submitted.status ?: submitted.resultCode
@@ -466,6 +481,10 @@ class LabIntegrationGateway(
                     "outcome" to outcome,
                     "resultCategory" to category,
                 ),
+            ) + listOfNotNull(
+                admission?.let { PaymentFlow.ADMISSION_KEY to it },
+                submitted.correlationId.takeIf { PaymentCorrelation.isUuidV4(it) }?.let { EE_CORRELATION_KEY to it },
+                LAUNCH_REQUIRED_KEY to submitted.launchRequired.toString(),
             ),
             submitDisposition = disposition,
         )
@@ -665,6 +684,191 @@ class LabIntegrationGateway(
 
     override fun setPreview(enabled: Boolean) {
         mutablePreview.value = enabled
+    }
+
+    override suspend fun reconnect() {
+        if (mode == ExecutionMode.DEMO_SIMULATION) return connect()
+        val allAlive = withContext(ioDispatcher) {
+            trustVerified && Plane.entries.all { supervisor.link(it) != null && supervisor.isAlive(it) }
+        }
+        if (allAlive) {
+            publish(mutableConnection.value.copy(detail = "Reconnect: all planes answered. Nothing was rebound."))
+            return
+        }
+        // A dead or missing binder: drop every client and bind from scratch, re-verifying trust.
+        note("Reconnect: a plane binder is dead or missing. Full unbind and bind. No financial request is sent.")
+        connect()
+    }
+
+    override suspend fun beginCardEntry(requestId: String, correlationId: String): InvocationResult =
+        withContext(ioDispatcher) {
+            val started = System.currentTimeMillis()
+            val safe = mapOf("requestId" to requestId, "correlationId" to correlationId)
+            val result = try {
+                if (!PaymentCorrelation.isUuidV4(correlationId)) {
+                    throw GatewayError.InvalidArgument("correlationId must be a UUID v4.")
+                }
+                ensurePlanes(setOf(Plane.PAYMENT, Plane.ENTRY))
+                val entry = requireEntry()
+                activeEntrySession?.takeIf { it.operationId != correlationId }?.let { stale ->
+                    runCatching { stale.release("superseded_by_new_payment") }
+                    activeEntrySession = null
+                    activeEntrySessionId = null
+                }
+                val adapterId = entry.discoverAdapters().adapters.firstOrNull { it.available }?.adapterId
+                    ?: throw GatewayError.ServiceUnavailable(Plane.ENTRY, "No available card-entry adapter.")
+                val opened = entry.openEntrySession(
+                    adapterId = adapterId,
+                    preferredTechnologies = CARD_ENTRY_TECHNOLOGIES,
+                    timeoutMs = CARD_ENTRY_TIMEOUT_MS,
+                    operationId = correlationId,
+                )
+                val session = opened.session
+                if (!opened.success || session == null) {
+                    InvocationResult(
+                        authoritative = true,
+                        category = "FAIL",
+                        errorCode = opened.error?.name ?: "OPEN_FAILED",
+                        message = opened.error?.message ?: "openEntrySession failed",
+                        durationMs = 0,
+                        sanitized = safe + mapOf("resultCategory" to "FAIL"),
+                    )
+                } else {
+                    activeEntrySession = session
+                    activeEntrySessionId = session.sessionId
+                    activeEntryServiceInstanceId = entry.currentServiceInstanceId()
+                    val detection = session.startDetection(CARD_ENTRY_TECHNOLOGIES, CARD_ENTRY_TIMEOUT_MS)
+                    val descriptor = requirePayment().createLaunchDescriptor(requestId)
+                    val launched = if (descriptor.launchToken.isBlank()) {
+                        false
+                    } else {
+                        context.startActivity(descriptor.toPayIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        true
+                    }
+                    val category = if (detection.success && launched) "PASS" else "PARTIAL"
+                    InvocationResult(
+                        authoritative = true,
+                        category = category,
+                        errorCode = if (category == "PASS") "OK" else "CARD_ENTRY_INCOMPLETE",
+                        message = "entrySession=opened operationId=correlationId detection=${detection.success} " +
+                            "payScreen=${if (launched) "launched" else "launch token denied"}",
+                        durationMs = 0,
+                        sanitized = safe + mapOf("resultCategory" to category),
+                    )
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                failure(error as? GatewayError ?: SdkErrorMapper.map(Plane.ENTRY, error), safe)
+            }
+            finish("IEEManager", "openEntrySession", safe, result, started)
+        }
+
+    override suspend fun releaseCardEntry(correlationId: String, reason: String) = withContext(ioDispatcher) {
+        val session = activeEntrySession?.takeIf { it.operationId == correlationId } ?: return@withContext
+        runCatching { session.release(reason) }
+        activeEntrySession = null
+        activeEntrySessionId = null
+    }
+
+    override suspend fun reconciliationReport(): ReconciliationOutcome = withContext(ioDispatcher) {
+        val started = System.currentTimeMillis()
+        val outcome = try {
+            ensurePlanes(setOf(Plane.PAYMENT))
+            val payment = requirePayment()
+            if (payment.negotiatedProtocolVersion < EeProtocolGate.MIN_RECONCILIATION_PROTOCOL) {
+                ReconciliationOutcome.Failed(
+                    "PROTOCOL_UNSUPPORTED",
+                    "EE negotiated protocol ${payment.negotiatedProtocolVersion}; the reconciliation report needs " +
+                        "${EeProtocolGate.MIN_RECONCILIATION_PROTOCOL}.",
+                )
+            } else {
+                ReconciliationReportParser.parse(payment.getReconciliationReport())
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            val typed = error as? GatewayError ?: SdkErrorMapper.map(Plane.PAYMENT, error)
+            ReconciliationOutcome.Failed(typed.code, typed.message ?: typed.code)
+        }
+        val result = when (outcome) {
+            is ReconciliationOutcome.Report -> InvocationResult(
+                authoritative = true,
+                category = "PASS",
+                errorCode = "OK",
+                message = "records=${outcome.report.records.size} eligible=${outcome.report.eligibleCount}",
+                durationMs = 0,
+            )
+            is ReconciliationOutcome.Failed -> InvocationResult(false, "FAIL", outcome.code, outcome.detail, 0)
+        }
+        finish("IPaymentService", "getReconciliationReport", emptyMap(), result, started)
+        outcome
+    }
+
+    override suspend fun requestSyntheticAttestation(
+        requestIds: List<String>,
+        evidenceRef: String,
+        makerId: String,
+    ): AttestationStepResult = attestationStep("requestSyntheticAttestation", EeProtocolGate.MIN_RECONCILIATION_PROTOCOL) {
+        it.requestSyntheticAttestation(requestIds, evidenceRef, makerId)
+    }
+
+    override suspend fun requestHistoricalEvidenceAttestation(
+        requestIds: List<String>,
+        creatingApkSha256: String,
+        assessmentSha256: String,
+        perRequestEvidenceSha256: String,
+        makerId: String,
+    ): AttestationStepResult =
+        attestationStep("requestHistoricalEvidenceAttestation", EeProtocolGate.MIN_HISTORICAL_ATTESTATION_PROTOCOL) {
+            it.requestHistoricalEvidenceAttestation(requestIds, creatingApkSha256, assessmentSha256, perRequestEvidenceSha256, makerId)
+        }
+
+    override suspend fun approveSyntheticAttestation(pendingRequestId: String, checkerId: String): AttestationStepResult =
+        attestationStep("approveSyntheticAttestation", EeProtocolGate.MIN_RECONCILIATION_PROTOCOL) {
+            it.approveSyntheticAttestation(pendingRequestId, checkerId)
+        }
+
+    private suspend fun attestationStep(
+        methodName: String,
+        minProtocol: Int,
+        call: (PaymentClient) -> PaymentOperationResult,
+    ): AttestationStepResult = withContext(ioDispatcher) {
+        val started = System.currentTimeMillis()
+        val step = try {
+            ensurePlanes(setOf(Plane.PAYMENT))
+            val payment = requirePayment()
+            if (payment.negotiatedProtocolVersion < minProtocol) {
+                AttestationStepResult(
+                    false,
+                    null,
+                    "PROTOCOL_UNSUPPORTED",
+                    "EE negotiated protocol ${payment.negotiatedProtocolVersion}; $methodName needs $minProtocol.",
+                )
+            } else {
+                val op = call(payment)
+                AttestationStepResult(
+                    success = op.success,
+                    pendingRequestId = op.state.takeIf { op.success && methodName.startsWith("request") && it.isNotBlank() },
+                    errorCode = if (op.success) "OK" else op.errorCode.toString(),
+                    detail = op.errorMessage.ifBlank { "state=${op.state}" },
+                )
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            val typed = error as? GatewayError ?: SdkErrorMapper.map(Plane.PAYMENT, error)
+            AttestationStepResult(false, null, typed.code, typed.message ?: typed.code)
+        }
+        val result = InvocationResult(
+            authoritative = step.errorCode != "PROTOCOL_UNSUPPORTED",
+            category = if (step.success) "PASS" else "FAIL",
+            errorCode = step.errorCode,
+            message = step.detail,
+            durationMs = 0,
+        )
+        finish("IPaymentService", methodName, emptyMap(), result, started)
+        step
     }
 
     private fun invokePayment(methodName: String, fields: Map<String, String>): InvocationResult {
@@ -1110,8 +1314,19 @@ class LabIntegrationGateway(
         productionQualified = false,
     )
 
-    private companion object {
-        val LINK_DRIVEN_STATES = setOf(
+    companion object {
+        /** Sanitized submit-result key: the correlationId the EE echoed (UUID v4 only). */
+        const val EE_CORRELATION_KEY = "eeCorrelationId"
+        /** Sanitized submit-result key: whether the EE requires its PAY screen for this payment. */
+        const val LAUNCH_REQUIRED_KEY = "launchRequired"
+        private const val CARD_ENTRY_TIMEOUT_MS = 60_000L
+        private val CARD_ENTRY_TECHNOLOGIES = listOf("CONTACT", "CONTACTLESS")
+
+        /** extensionsJson for the EE lifecycle contract. Only a validated UUID v4 is written, so no escaping is needed. */
+        internal fun correlationExtensions(correlationId: String): String? =
+            if (PaymentCorrelation.isUuidV4(correlationId)) "{\"correlationId\":\"$correlationId\"}" else null
+
+        private val LINK_DRIVEN_STATES = setOf(
             ConnectionState.CONNECTED,
             ConnectionState.PARTIALLY_CONNECTED,
             ConnectionState.DISCONNECTED,
