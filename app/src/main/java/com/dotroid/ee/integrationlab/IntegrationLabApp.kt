@@ -1,7 +1,7 @@
 package com.dotroid.ee.integrationlab
 
 import android.app.Application
-import androidx.room.Room
+import android.util.Log
 import com.dotroid.ee.integrationlab.diagnostics.DiagnosticHost
 import com.dotroid.ee.integrationlab.diagnostics.DiagnosticSink
 import com.dotroid.ee.integrationlab.diagnostics.MemoryDiagnosticSink
@@ -16,7 +16,9 @@ import com.dotroid.ee.integrationlab.security.AndroidPackageInspector
 import com.dotroid.ee.integrationlab.security.ServiceResolver
 import com.dotroid.ee.integrationlab.storage.AppDatabase
 import com.dotroid.ee.integrationlab.storage.ConnectionHistoryEntity
+import com.dotroid.ee.integrationlab.storage.FailClosedAppDatabase
 import com.dotroid.ee.integrationlab.storage.IpcInvocationEntity
+import com.dotroid.ee.integrationlab.storage.PersistenceBlockedException
 import com.dotroid.ee.integrationlab.storage.PreferenceRepository
 import com.dotroid.ee.integrationlab.storage.StorageHost
 import kotlinx.coroutines.CoroutineScope
@@ -28,10 +30,16 @@ import org.json.JSONObject
 class IntegrationLabApp : Application(), GatewayHost, StorageHost, DiagnosticHost {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     override val diagnostics: MemoryDiagnosticSink = MemoryDiagnosticSink()
+    @Volatile
+    var databaseDiagnostic: String = "DB_UNOPENED"
+        private set
     override val database: AppDatabase by lazy {
-        Room.databaseBuilder(this, AppDatabase::class.java, "integration-lab.db")
-            .fallbackToDestructiveMigration()
-            .build()
+        try {
+            FailClosedAppDatabase.open(this).also { databaseDiagnostic = "DB_OPEN_CURRENT" }
+        } catch (blocked: PersistenceBlockedException) {
+            databaseDiagnostic = blocked.diagnostic
+            throw blocked
+        }
     }
     override val preferences: PreferenceRepository by lazy { PreferenceRepository(this) }
     override val trust: LabTrustConfiguration by lazy { loadTrust() }
@@ -57,7 +65,10 @@ class IntegrationLabApp : Application(), GatewayHost, StorageHost, DiagnosticHos
     override fun onCreate() {
         super.onCreate()
         appScope.launch {
-            val saved = database.evidence().requests()
+            val saved = runCatching { database.evidence().requests() }.getOrElse {
+                Log.w("PayAppPersistence", "storage blocked diagnostic=$databaseDiagnostic")
+                return@launch
+            }
             if (saved.isNotEmpty() && BuildConfig.EXECUTION_MODE == "LAB") {
                 gateway.connect()
             }
@@ -65,13 +76,15 @@ class IntegrationLabApp : Application(), GatewayHost, StorageHost, DiagnosticHos
         appScope.launch {
             gateway.connection.collect { snapshot ->
                 if (snapshot.state in TERMINAL_STATES) {
-                    database.evidence().insertHistory(
-                        ConnectionHistoryEntity(
-                            state = snapshot.state.name,
-                            detail = snapshot.detail.take(300),
-                            epochMs = System.currentTimeMillis(),
-                        ),
-                    )
+                    runCatching {
+                        database.evidence().insertHistory(
+                            ConnectionHistoryEntity(
+                                state = snapshot.state.name,
+                                detail = snapshot.detail.take(300),
+                                epochMs = System.currentTimeMillis(),
+                            ),
+                        )
+                    }
                 }
             }
         }
@@ -108,24 +121,26 @@ private class PersistingDiagnosticSink(
 ) : DiagnosticSink {
     override suspend fun record(entry: IpcDiagnostic) {
         memory.record(entry)
-        dao().insertInvocation(
-            IpcInvocationEntity(
-                invocationId = entry.invocationId,
-                interfaceName = entry.interfaceName,
-                methodName = entry.methodName,
-                requestId = entry.requestId,
-                correlationId = entry.correlationId,
-                startedEpochMs = entry.startedEpochMs,
-                finishedEpochMs = entry.finishedEpochMs,
-                durationMs = entry.durationMs,
-                connectionState = entry.connectionState,
-                resultCategory = entry.resultCategory,
-                errorCode = entry.errorCode,
-                sanitizedRequest = entry.sanitizedRequest.entries.joinToString(";") { "${it.key}=${it.value}" },
-                sanitizedResponse = entry.sanitizedResponse.entries.joinToString(";") { "${it.key}=${it.value}" },
-                callbackSequence = entry.callbackSequence,
-                serviceInstanceId = entry.serviceInstanceId,
-            ),
-        )
+        runCatching {
+            dao().insertInvocation(
+                IpcInvocationEntity(
+                    invocationId = entry.invocationId,
+                    interfaceName = entry.interfaceName,
+                    methodName = entry.methodName,
+                    requestId = entry.requestId,
+                    correlationId = entry.correlationId,
+                    startedEpochMs = entry.startedEpochMs,
+                    finishedEpochMs = entry.finishedEpochMs,
+                    durationMs = entry.durationMs,
+                    connectionState = entry.connectionState,
+                    resultCategory = entry.resultCategory,
+                    errorCode = entry.errorCode,
+                    sanitizedRequest = entry.sanitizedRequest.entries.joinToString(";") { "${it.key}=${it.value}" },
+                    sanitizedResponse = entry.sanitizedResponse.entries.joinToString(";") { "${it.key}=${it.value}" },
+                    callbackSequence = entry.callbackSequence,
+                    serviceInstanceId = entry.serviceInstanceId,
+                ),
+            )
+        }
     }
 }
