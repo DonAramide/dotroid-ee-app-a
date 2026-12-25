@@ -71,10 +71,10 @@ object SdkArtifacts {
     const val ENTRY_API = "ee-ipc-api"
     const val ENTRY_CLIENT = "ee-ipc-client"
     const val MAVEN_GROUP = "com.dotroid.ee"
-    const val MAVEN_VERSION = "0.5.11-r7-lab"
+    const val MAVEN_VERSION = "0.5.12-r8r2-lab"
     const val PRESENT = true
     const val ABSENCE_REASON = ""
     const val STATUS =
-        "RESOLVED com.dotroid.ee:ee-payment-api/ee-payment-client/ee-ipc-api/ee-ipc-client:0.5.11-r7-lab " +
-            "from dist/e2e-handover-r7r1/maven."
+        "RESOLVED com.dotroid.ee:ee-payment-api/ee-payment-client/ee-ipc-api/ee-ipc-client:0.5.12-r8r2-lab " +
+            "from dist/e2e-r8r2/maven."
 }

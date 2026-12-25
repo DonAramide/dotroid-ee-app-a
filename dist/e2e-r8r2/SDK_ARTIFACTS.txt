@@ -1,0 +1,5 @@
+ee-payment-api  com.dotroid.ee:ee-payment-api:0.5.12-r8r2-lab  aar=27fc50063b95919a4f4651050e86c40e1eb7524edde7f93bfb47ec35e8eaa7d7
+ee-payment-client  com.dotroid.ee:ee-payment-client:0.5.12-r8r2-lab  aar=d22398e20d2fd3acdde5e23f8cf30dfc73820cd171be03d89823b424e54ef69a
+ee-ipc-api  com.dotroid.ee:ee-ipc-api:0.5.12-r8r2-lab  aar=8fa7e5656fc10eedcbc241f52f7e39a3d31a8b1b7ab697cc8ec8a73492513f25
+ee-ipc-client  com.dotroid.ee:ee-ipc-client:0.5.12-r8r2-lab  aar=873674b6cffa182a24866f4fa350931db796402cf5ded2e255c1dcc095d9a30b
+source_commit=bd4b2326f4b333e8890eb734c99dacaa8498291c
