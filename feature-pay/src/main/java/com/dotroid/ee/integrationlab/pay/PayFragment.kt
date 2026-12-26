@@ -15,17 +15,15 @@ import com.dotroid.ee.integrationlab.ipc.PaymentFlow
 import com.dotroid.ee.integrationlab.model.AdmissionRefusals
 import com.dotroid.ee.integrationlab.model.BlockReason
 import com.dotroid.ee.integrationlab.model.ConnectionSnapshot
-import com.dotroid.ee.integrationlab.model.EeDiscoveryOutcome
 import com.dotroid.ee.integrationlab.model.GatewayError
 import com.dotroid.ee.integrationlab.model.LedgerGate
 import com.dotroid.ee.integrationlab.model.Money
 import com.dotroid.ee.integrationlab.model.Plane
 import com.dotroid.ee.integrationlab.model.PlaneLinkState
-import com.dotroid.ee.integrationlab.model.ProcessorPresentation
-import com.dotroid.ee.integrationlab.model.QuickMicBoundary
 import com.dotroid.ee.integrationlab.model.StatusClassifier
 import com.dotroid.ee.integrationlab.model.StatusVerdict
 import com.dotroid.ee.integrationlab.model.SubmitDisposition
+import com.dotroid.ee.integrationlab.model.TerminalPaymentConfiguration
 import com.dotroid.ee.integrationlab.model.TransactionCatalogue
 import com.dotroid.ee.integrationlab.model.TransactionDraft
 import com.dotroid.ee.integrationlab.pay.databinding.FragmentPayBinding
@@ -38,6 +36,8 @@ class PayFragment : Fragment() {
     private var flow: PaymentFlow? = null
     private var paymentLink: PlaneLinkState? = null
     private var busy = true
+    private var configuration = TerminalPaymentConfiguration.unavailable("Loading terminal configuration…")
+    private var lastSnapshot: ConnectionSnapshot? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         binding = FragmentPayBinding.inflate(inflater, container, false)
@@ -46,26 +46,23 @@ class PayFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val screen = binding ?: return
-        screen.payNotice.text = "Processors below are identifiers only. App A does not route to a switch. QuickMic ${QuickMicBoundary.STATUS} / ${QuickMicBoundary.CLASSIFICATION}. Routing policy SAFE_ONLY is a preference for App B, not an App A router."
-        bindSpinner(screen.currencySpinner, TransactionCatalogue.currencies)
-        bindSpinner(screen.typeSpinner, TransactionCatalogue.types)
-        val processors = listOf("NONE") + TransactionCatalogue.processors.map {
-            val presentation = ProcessorPresentation(it)
-            "$it · ${presentation.availability} · ${presentation.qualification}"
-        }
-        bindSpinner(screen.primarySpinner, processors)
-        bindSpinner(screen.secondarySpinner, processors)
-        screen.newIdButton.setOnClickListener { rotateManually() }
+        screen.payNotice.text = "Amount and authorized transaction type only. Merchant, terminal, currency and processor routing come from the institution assignment."
         screen.submitButton.setOnClickListener { submit() }
         screen.statusButton.setOnClickListener { query() }
         screen.cancelButton.setOnClickListener { cancel() }
+        screen.typeSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateOriginalVisibility()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+        }
         refresh()
         viewLifecycleOwner.lifecycleScope.launch {
             val payFlow = PayFlowHolder.obtain(requireActivity().application)
             flow = payFlow
             refresh()
-            // Resolve anything that may have reached App B before allowing a new payment decision.
             payFlow.recover()?.let { showInquiry(it, "Recovery status inquiry") }
+            loadConfiguration()
             busy = false
             refresh()
             gateway().connection.collect { onConnection(it) }
@@ -74,14 +71,32 @@ class PayFragment : Fragment() {
 
     private fun gateway() = (requireActivity().application as GatewayHost).gateway
 
-    private fun bindSpinner(spinner: android.widget.Spinner, values: List<String>) {
-        spinner.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, values)
+    private suspend fun loadConfiguration() {
+        configuration = TerminalPaymentConfiguration.parse(gateway().effectiveConfiguration("terminal_payment"))
+        val screen = binding ?: return
+        val types = configuration.allowedTransactionTypes.filter { it != "BALANCE_INQUIRY" }.ifEmpty { listOf("PURCHASE") }
+        screen.typeSpinner.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, types)
+        val currencies = configuration.allowedCurrencies.ifEmpty { listOf(configuration.defaultCurrency).filter { it.isNotBlank() } }
+        if (currencies.size > 1) {
+            screen.currencySpinner.visibility = View.VISIBLE
+            screen.currencySpinner.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, currencies)
+            screen.authorizedCurrency.text = "Authorized currencies: ${currencies.joinToString()}"
+        } else {
+            screen.currencySpinner.visibility = View.GONE
+            screen.authorizedCurrency.text = "Currency: ${currencies.firstOrNull() ?: "unavailable"}"
+        }
+        updateOriginalVisibility()
+    }
+
+    private fun updateOriginalVisibility() {
+        val screen = binding ?: return
+        val type = screen.typeSpinner.selectedItem?.toString().orEmpty()
+        screen.originalInput.visibility = if (TransactionCatalogue.requiresOriginal(type)) View.VISIBLE else View.GONE
     }
 
     private fun onConnection(snapshot: ConnectionSnapshot) {
-        val screen = binding ?: return
+        lastSnapshot = snapshot
         val link = snapshot.link(Plane.PAYMENT)
-        screen.linkState.text = "Payment plane: ${label(link)} · configuration ${label(snapshot.link(Plane.CONFIGURATION))} · entry ${label(snapshot.link(Plane.ENTRY))}"
         val previous = paymentLink
         paymentLink = link
         if (previous != null && previous != PlaneLinkState.CONNECTED && link == PlaneLinkState.CONNECTED) {
@@ -90,6 +105,7 @@ class PayFragment : Fragment() {
                 busy = true
                 refresh()
                 payFlow.onReconnected()?.let { showInquiry(it, "Reconnected. Status inquiry only; nothing was resubmitted.") }
+                loadConfiguration()
                 busy = false
                 refresh()
             }
@@ -97,51 +113,39 @@ class PayFragment : Fragment() {
         refresh()
     }
 
-    private fun label(state: PlaneLinkState) = when (state) {
-        PlaneLinkState.CONNECTED -> "Connected"
-        PlaneLinkState.RECONNECTING -> "Reconnecting…"
-        PlaneLinkState.DISCONNECTED -> "Disconnected (connects on demand)"
+    private fun selectedCurrency(): String {
+        val screen = binding
+        val currencies = configuration.allowedCurrencies
+        if (currencies.size > 1 && screen != null) {
+            return currencies.getOrNull(screen.currencySpinner.selectedItemPosition) ?: configuration.defaultCurrency
+        }
+        return configuration.defaultCurrency.ifBlank { currencies.firstOrNull().orEmpty() }
     }
 
     private fun refresh() {
         val screen = binding ?: return
         val payFlow = flow
         if (payFlow == null) {
-            screen.requestState.text = "Loading durable request state…"
-            listOf(screen.submitButton, screen.newIdButton, screen.statusButton, screen.cancelButton).forEach { it.isEnabled = false }
+            screen.readiness.text = "Loading durable request state…"
+            listOf(screen.submitButton, screen.statusButton, screen.cancelButton).forEach { it.isEnabled = false }
             return
         }
-        val record = payFlow.coordinator.current()
         val inquiry = payFlow.coordinator.needsStatusInquiry()
         val awaitingDiscovery = payFlow.coordinator.isAwaitingDiscovery()
         val ledgerGate = payFlow.ledger.gate()
-        screen.requestId.text = if (awaitingDiscovery) {
-            "No request id yet: waiting for EE discovery of unresolved transactions."
-        } else {
-            "Request ${record.requestId}\n" + if (record.phase == com.dotroid.ee.integrationlab.model.RequestPhase.READY) {
-                "Correlation ID: a new one is assigned when PAY is pressed"
-            } else {
-                "Correlation ID: ${record.correlationId}"
-            }
-        }
-        screen.requestState.text = buildString {
-            append("Request state ${record.phase} · attempts ${record.attempts}")
-            record.lastVerdict?.let { append(" · last $it") }
-            if (record.phase.mayHaveReachedService || inquiry) {
-                append("\nOutcome not resolved. New payments are blocked until a status inquiry confirms a terminal outcome.")
-            }
-            append("\nEE discovery ${payFlow.ledger.discoveryState()}")
-            if (ledgerGate is LedgerGate.Blocked) append(" · BLOCKED ${ledgerGate.reason}: ${ledgerGate.detail}")
-            payFlow.ledger.obligations().forEach { o ->
-                val tx = o.transaction
-                append("\n· ${tx.requestId} ${tx.transactionType} ${com.dotroid.ee.integrationlab.model.Money.formatMinor(tx.amountMinor, tx.currency)} ${tx.merchantId}/${tx.terminalId} ${tx.status} → ${o.state}")
-            }
-            if (paymentLink == PlaneLinkState.RECONNECTING) append("\nPayment plane reconnecting… Submit is paused.")
-        }
+        val snapshot = lastSnapshot ?: gateway().connection.value
+        val reason = configuration.readinessReason(
+            eeConnected = snapshot.link(Plane.PAYMENT) == PlaneLinkState.CONNECTED,
+            paymentsDisabled = snapshot.paymentGateOpen != true,
+            discoveryComplete = !awaitingDiscovery &&
+                payFlow.ledger.discoveryState() == com.dotroid.ee.integrationlab.model.UnresolvedObligationLedger.DiscoveryState.COMPLETE,
+            obligationBlocked = ledgerGate is LedgerGate.Blocked || inquiry || payFlow.coordinator.current().phase.mayHaveReachedService,
+        )
         val reconnecting = paymentLink == PlaneLinkState.RECONNECTING
         val ledgerClear = ledgerGate is LedgerGate.Clear && !awaitingDiscovery
-        screen.submitButton.isEnabled = !busy && !reconnecting && !inquiry && ledgerClear && !record.phase.mayHaveReachedService
-        screen.newIdButton.isEnabled = !busy && !inquiry && ledgerClear && record.phase.rotationAllowed
+        val ready = reason == null && !busy && !reconnecting && ledgerClear
+        screen.readiness.text = reason ?: "Terminal ready for an authorized payment."
+        screen.submitButton.isEnabled = ready
         screen.statusButton.isEnabled = !busy
         screen.cancelButton.isEnabled = !busy
     }
@@ -149,6 +153,16 @@ class PayFragment : Fragment() {
     private fun submit() {
         val screen = binding ?: return
         val payFlow = flow ?: return
+        val blocked = configuration.readinessReason(
+            eeConnected = (lastSnapshot ?: gateway().connection.value).link(Plane.PAYMENT) == PlaneLinkState.CONNECTED,
+            paymentsDisabled = (lastSnapshot ?: gateway().connection.value).paymentGateOpen != true,
+            discoveryComplete = !payFlow.coordinator.isAwaitingDiscovery(),
+            obligationBlocked = payFlow.ledger.gate() is LedgerGate.Blocked,
+        )
+        if (blocked != null) {
+            screen.payResult.text = "NOT_SUBMITTED\n$blocked"
+            return
+        }
         val build = try {
             draftBuilder(screen)
         } catch (error: GatewayError) {
@@ -170,11 +184,11 @@ class PayFragment : Fragment() {
                     when (outcome.disposition) {
                         SubmitDisposition.OUTCOME_UNKNOWN, SubmitDisposition.CONFLICT ->
                             showInquiry(payFlow.inquire(), "Automatic status inquiry after uncertain submit")
-                        SubmitDisposition.REJECTED_BY_SERVICE -> rotateAfterResolution(payFlow)
+                        SubmitDisposition.REJECTED_BY_SERVICE -> payFlow.rotate()
                         SubmitDisposition.ACCEPTED ->
                             if (outcome.result.sanitized[LabIntegrationGateway.LAUNCH_REQUIRED_KEY] == "true") {
                                 val entry = gateway().beginCardEntry(outcome.record.requestId, outcome.record.correlationId)
-                                binding?.payResult?.append("\n\nCard entry: ${entry.category} ${entry.errorCode}\n${entry.message}")
+                                binding?.payResult?.append("\n\nCard entry: ${entry.category}")
                             }
                         else -> Unit
                     }
@@ -186,22 +200,23 @@ class PayFragment : Fragment() {
     }
 
     private fun draftBuilder(screen: FragmentPayBinding): (String, String) -> TransactionDraft {
-        val type = TransactionCatalogue.types[screen.typeSpinner.selectedItemPosition]
-        val currency = TransactionCatalogue.currencies[screen.currencySpinner.selectedItemPosition]
+        val type = screen.typeSpinner.selectedItem?.toString().orEmpty()
+        if (type !in configuration.allowedTransactionTypes) {
+            throw GatewayError.InvalidArgument("Transaction type is not authorized.")
+        }
+        val currency = selectedCurrency()
+        if (currency !in configuration.allowedCurrencies && currency != configuration.defaultCurrency) {
+            throw GatewayError.InvalidArgument("Currency is not authorized.")
+        }
         val parsed = Money.parseDisplayAmount(screen.amountInput.text.toString().ifBlank { "0" })
         val minor = Money.minorUnitsFor(type, parsed, currency)
-        val merchant = screen.merchantInput.text.toString().trim()
-        val terminal = screen.terminalInput.text.toString().trim()
-        if (merchant.isEmpty() || terminal.isEmpty()) {
-            throw GatewayError.InvalidArgument("Merchant id and terminal id are required.")
+        if (configuration.transactionLimitMinor > 0 && minor > configuration.transactionLimitMinor) {
+            throw GatewayError.InvalidArgument("Amount exceeds the authorized terminal limit.")
         }
         val original = screen.originalInput.text.toString().trim().ifEmpty { null }
         if (TransactionCatalogue.requiresOriginal(type) && original == null) {
             throw GatewayError.InvalidArgument("$type requires the original transaction reference.")
         }
-        val primary = selectedProcessor(screen.primarySpinner)
-        val secondary = selectedProcessor(screen.secondarySpinner)
-        val description = screen.descriptionInput.text.toString().take(80).ifBlank { null }
         return { requestId, correlationId ->
             TransactionDraft(
                 requestId = requestId,
@@ -209,15 +224,15 @@ class PayFragment : Fragment() {
                 transactionType = type,
                 amountMinor = minor,
                 currency = currency,
-                merchantId = merchant,
-                terminalId = terminal,
-                primaryProcessor = primary,
-                secondaryProcessor = secondary,
+                merchantId = configuration.merchantId,
+                terminalId = configuration.terminalId,
+                primaryProcessor = null,
+                secondaryProcessor = null,
                 routingPolicy = "SAFE_ONLY",
                 timeoutSeconds = 60,
                 originalReference = original,
                 clientReference = "app-a",
-                description = description,
+                description = null,
             )
         }
     }
@@ -246,58 +261,44 @@ class PayFragment : Fragment() {
     private fun sentText(sent: FlowSubmitResult.Sent): String {
         val result = sent.result
         val guidance = when (sent.disposition) {
-            SubmitDisposition.NOT_SENT -> "Nothing reached App B. The same request id is kept for the retry."
+            SubmitDisposition.NOT_SENT -> "Nothing reached the payment engine. The same request is kept for the retry."
             SubmitDisposition.ACCEPTED, SubmitDisposition.DUPLICATE ->
-                "Accepted by App B. Query status for the outcome; new payments stay blocked until it is terminal."
-            SubmitDisposition.REJECTED_BY_SERVICE -> "App B rejected the request before accepting it."
-            SubmitDisposition.CONFLICT -> "App B reports a conflicting payload for this request id. Outcome unresolved."
+                "Accepted. Check status for the outcome; new payments stay blocked until it is terminal."
+            SubmitDisposition.REJECTED_BY_SERVICE -> "The payment engine rejected the request before accepting it."
+            SubmitDisposition.CONFLICT -> "A conflicting payload was reported. Outcome unresolved."
             SubmitDisposition.OUTCOME_UNKNOWN ->
-                "Outcome unknown. The same request id is kept; a status inquiry is required before any new payment."
+                "Outcome unknown. A status inquiry is required before any new payment."
             SubmitDisposition.ADMISSION_REFUSED -> admissionText(result.sanitized[PaymentFlow.ADMISSION_KEY])
         }
         return listOfNotNull(
             result.sanitized["outcome"] ?: sent.disposition.name,
-            "Correlation ID: ${sent.record.correlationId}",
-            "Disposition: ${sent.disposition}",
-            "Authoritative: ${result.authoritative}",
-            "Category: ${result.category}",
-            result.error?.let { describe(it) } ?: result.errorCode,
-            result.message,
             guidance,
-            "Request ${sent.record.requestId} · fingerprint ${sent.record.fingerprint}",
-            "App A does not route processors; App B decides.",
-            "PAY launch only via engine launch descriptor token when ACCEPTED.",
+            result.message,
         ).joinToString("\n")
     }
 
-    private fun admissionText(refusal: String?): String = "Refused by EE admission ($refusal). Nothing was journaled or executed; " +
+    private fun admissionText(refusal: String?): String = "Refused by payment admission ($refusal). " +
         when (refusal) {
             AdmissionRefusals.UNRESOLVED_TRANSACTION_EXISTS ->
-                "the EE holds an unresolved transaction for this app. Discovery was re-run; resolve it before any new payment."
+                "an unresolved transaction is held. Resolve it before any new payment."
             AdmissionRefusals.RECOVERY_REQUIRED ->
                 "this terminal is blocked by an obligation only an authorised recovery can clear."
             AdmissionRefusals.ADMISSION_CONFLICT ->
-                "another request holds the terminal. Try again once it has finished."
+                "another request holds the terminal."
             AdmissionRefusals.RECOVERY_AUTHORITY_UNAVAILABLE ->
-                "no recovery authority is configured at the EE."
-            else -> "the EE journal is unavailable. Try again later."
-        } + " The same request id is kept."
+                "no recovery authority is configured."
+            else -> "the payment journal is unavailable."
+        }
 
     private fun blockedText(blocked: FlowSubmitResult.Blocked): String = "BLOCKED (nothing was sent)\n" + when (blocked.reason) {
-        BlockReason.OUTCOME_UNRESOLVED -> "Request ${blocked.requestId} may have reached App B and is unresolved. Query status first."
-        BlockReason.STATUS_INQUIRY_REQUIRED -> "A status inquiry for ${blocked.requestId} is required after restart or reconnect."
-        BlockReason.ROTATE_REQUIRED -> "Request ${blocked.requestId} is resolved. Use a new request id for a different payload."
-        BlockReason.RECORD_UNREADABLE -> "The saved in-progress request could not be read. Payments stay blocked until an authorised operator reconciles it against EE discovery."
-        BlockReason.EE_DISCOVERY_REQUIRED -> "App B has not yet reported this app's unresolved transactions. No request id is issued until it does."
-        BlockReason.EE_DISCOVERY_FAILED -> "Discovery of unresolved transactions failed (${blocked.detail}). Payments stay blocked; use Status to retry."
+        BlockReason.OUTCOME_UNRESOLVED -> "The previous payment may have been submitted and is unresolved. Check status first."
+        BlockReason.STATUS_INQUIRY_REQUIRED -> "A status inquiry is required after restart or reconnect."
+        BlockReason.ROTATE_REQUIRED -> "The previous payment is resolved. A new payment can start after rotation."
+        BlockReason.RECORD_UNREADABLE -> "The saved in-progress request could not be read. Payments stay blocked."
+        BlockReason.EE_DISCOVERY_REQUIRED -> "Unresolved-obligation discovery has not completed."
+        BlockReason.EE_DISCOVERY_FAILED -> "Discovery of unresolved transactions failed. Payments stay blocked."
         BlockReason.EE_UNRESOLVED_TRANSACTIONS ->
-            "App B holds ${blocked.unresolvedRequestIds.size} unresolved transaction(s): ${blocked.unresolvedRequestIds.joinToString()}. Each must reach a terminal status or be released by an authorised operator."
-    }
-
-    private fun selectedProcessor(spinner: android.widget.Spinner): String? {
-        val raw = spinner.selectedItem?.toString().orEmpty()
-        if (raw.startsWith("NONE")) return null
-        return raw.substringBefore(" ·")
+            "Unresolved transactions must reach a terminal status before a new payment."
     }
 
     private fun query() {
@@ -305,18 +306,11 @@ class PayFragment : Fragment() {
         busy = true
         refresh()
         viewLifecycleOwner.lifecycleScope.launch {
-            val report = payFlow.refreshObligations()
-            if (payFlow.coordinator.isAwaitingDiscovery()) {
-                binding?.payResult?.text = listOfNotNull(
-                    "EE discovery",
-                    when (val d = report.discovery) {
-                        is EeDiscoveryOutcome.Complete -> "Complete · ${d.transactions.size} unresolved"
-                        is EeDiscoveryOutcome.Failed -> "FAILED ${d.failure}: ${d.detail}"
-                    },
-                    (report.gate as? LedgerGate.Blocked)?.let { "BLOCKED ${it.reason}: ${it.requestIds.joinToString()}" },
-                ).joinToString("\n")
-            } else {
+            payFlow.refreshObligations()
+            if (!payFlow.coordinator.isAwaitingDiscovery()) {
                 showInquiry(payFlow.inquire(), "Status")
+            } else {
+                binding?.payResult?.text = "Unresolved-obligation discovery is still required."
             }
             busy = false
             refresh()
@@ -331,77 +325,46 @@ class PayFragment : Fragment() {
             StatusVerdict.TERMINAL -> if (attestedClosure) {
                 "Closed with no financial effect. This is NOT an approval."
             } else {
-                "Terminal outcome confirmed by App B."
+                "Terminal outcome confirmed."
             }
-            StatusVerdict.IN_PROGRESS -> "In progress at App B. New payments stay blocked."
-            StatusVerdict.UNKNOWN -> "UNKNOWN outcome at App B. New payments stay blocked."
+            StatusVerdict.IN_PROGRESS -> "In progress. New payments stay blocked."
+            StatusVerdict.UNKNOWN -> "UNKNOWN outcome. New payments stay blocked."
             StatusVerdict.NOT_FOUND -> if (inquiry.record.phase.mayHaveReachedService) {
-                "NOT_FOUND is not proof the request was never submitted. It stays unresolved; new payments stay blocked."
+                "NOT_FOUND is not proof the request was never submitted. New payments stay blocked."
             } else {
-                "NOT_FOUND. Nothing was sent for this request id."
+                "NOT_FOUND. Nothing was sent."
             }
-            StatusVerdict.QUERY_REJECTED -> "App B refused the status query."
+            StatusVerdict.QUERY_REJECTED -> "The status query was refused."
             null -> "No status received."
         }
-        binding?.payResult?.text = listOfNotNull(
-            title,
-            "Request ${inquiry.requestId}",
-            "Correlation ID: ${inquiry.record.correlationId}",
-            "${result.category} ${result.errorCode}",
-            result.error?.let { describe(it) },
-            result.message,
-            verdictText,
-            "Request state ${inquiry.record.phase}",
-            "Activity completion is never treated as financial completion.",
-        ).joinToString("\n")
+        binding?.payResult?.text = listOfNotNull(title, verdictText, result.message).joinToString("\n")
         if (inquiry.verdict == StatusVerdict.TERMINAL) {
             gateway().releaseCardEntry(inquiry.record.correlationId, "payment_terminal")
-            rotateAfterResolution(payFlow)
-        }
-    }
-
-    private suspend fun rotateAfterResolution(payFlow: PaymentFlow) {
-        if (binding?.duplicateCheck?.isChecked == true) return
-        payFlow.rotate()
-    }
-
-    private fun rotateManually() {
-        val payFlow = flow ?: return
-        viewLifecycleOwner.lifecycleScope.launch {
-            if (!payFlow.rotate()) {
-                binding?.payResult?.text = "Request id kept. It can change only when nothing was sent or the outcome is resolved."
-            }
-            refresh()
+            payFlow.rotate()
         }
     }
 
     private fun cancel() {
         val payFlow = flow ?: return
         if (payFlow.coordinator.isAwaitingDiscovery()) {
-            binding?.payResult?.text = "No request id to cancel until EE discovery completes."
+            binding?.payResult?.text = "No payment to cancel until discovery completes."
             return
         }
         viewLifecycleOwner.lifecycleScope.launch {
             val result = gateway().cancel(payFlow.coordinator.current().requestId)
-            binding?.payResult?.text = listOfNotNull(
-                "Cancel",
-                "${result.category} ${result.errorCode}",
-                result.error?.let { describe(it) },
-                result.message,
-                "Cancellation is confirmed only by a status inquiry.",
-            ).joinToString("\n")
+            binding?.payResult?.text = listOfNotNull("Cancel", result.message, "Cancellation is confirmed only by a status inquiry.").joinToString("\n")
         }
     }
 
     private fun describe(error: GatewayError): String = when (error) {
-        is GatewayError.PlaneNotConnected -> "PLANE_NOT_CONNECTED · ${error.plane}: the plane is down."
-        is GatewayError.BindTimeout -> "BIND_TIMEOUT · ${error.plane}: binding timed out."
-        is GatewayError.ServiceIdentityMismatch -> "SERVICE_IDENTITY_MISMATCH: App B identity was rejected. Do not proceed."
-        is GatewayError.ProtocolMismatch -> "PROTOCOL_MISMATCH · ${error.plane}: ${error.detail}"
-        is GatewayError.ServiceUnavailable -> "SERVICE_UNAVAILABLE: ${error.detail}"
-        is GatewayError.RemoteFailure -> "REMOTE_FAILURE · ${error.plane}: ${error.detail}"
-        is GatewayError.OutcomeUnknown -> "OUTCOME_UNKNOWN: ${error.detail}. Status inquiry required before any new payment."
-        is GatewayError.InvalidArgument -> "INVALID_ARGUMENT: ${error.detail}"
+        is GatewayError.PlaneNotConnected -> "The payment plane is down."
+        is GatewayError.BindTimeout -> "Binding timed out."
+        is GatewayError.ServiceIdentityMismatch -> "Payment engine identity was rejected. Do not proceed."
+        is GatewayError.ProtocolMismatch -> "Protocol mismatch: ${error.detail}"
+        is GatewayError.ServiceUnavailable -> "Service unavailable: ${error.detail}"
+        is GatewayError.RemoteFailure -> "Remote failure: ${error.detail}"
+        is GatewayError.OutcomeUnknown -> "Outcome unknown. Status inquiry required."
+        is GatewayError.InvalidArgument -> error.detail
     }
 
     override fun onDestroyView() {

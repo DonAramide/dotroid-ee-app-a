@@ -42,6 +42,8 @@ class MainActivity : AppCompatActivity(), LabNavigator {
 
     override fun openSettings() = navigator(R.id.settingsFragment)
     override fun openPay() = navigator(R.id.payFragment)
+    override fun openBalance() = navigator(R.id.balanceFragment)
+    override fun openRecovery() = navigator(R.id.recoveryFragment)
     override fun openUpdates() = navigator(R.id.updatesFragment)
     override fun openExplorer() = navigator(R.id.explorerFragment)
     override fun openRunner() = navigator(R.id.runnerFragment)

@@ -293,6 +293,10 @@ class LabIntegrationGateway(
         )
     }
 
+    override suspend fun effectiveConfiguration(scope: String): String? = withContext(ioDispatcher) {
+        runCatching { requireConfiguration().getEffective(scope) }.getOrNull()
+    }
+
     override suspend fun invoke(method: PublicMethodRecord, fields: Map<String, String>): InvocationResult =
         withContext(ioDispatcher) {
             val started = System.currentTimeMillis()
@@ -1020,7 +1024,10 @@ class LabIntegrationGateway(
             "getEffectiveConfiguration" -> {
                 val scope = fields["scope"] ?: "ADMIN_DEFAULTS"
                 val effective = configuration.getEffective(scope)
-                ok("scope=$scope chars=${effective.length}", mapOf("scope" to scope, "chars" to effective.length.toString()))
+                ok(
+                    "scope=$scope chars=${effective.length}",
+                    mapOf("scope" to scope, "chars" to effective.length.toString(), "effective" to effective.take(4000)),
+                )
             }
             "validateConfiguration" -> {
                 val document = configDocumentFromFields(fields)

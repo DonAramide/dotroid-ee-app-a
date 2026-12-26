@@ -34,6 +34,8 @@ class HomeFragment : Fragment() {
         val navigator = requireActivity() as LabNavigator
         screen.settingsButton.setOnClickListener { navigator.openSettings() }
         screen.payButton.setOnClickListener { navigator.openPay() }
+        screen.balanceButton.setOnClickListener { navigator.openBalance() }
+        screen.recoveryButton.setOnClickListener { navigator.openRecovery() }
         screen.updatesButton.setOnClickListener { navigator.openUpdates() }
         screen.runnerButton.setOnClickListener { navigator.openRunner() }
         screen.explorerButton.setOnClickListener { navigator.openExplorer() }

@@ -21,8 +21,8 @@ class UpdatesFragment : Fragment() {
         val console = ConsoleScreen(inflater.inflate(com.dotroid.ee.integrationlab.common.R.layout.screen_console, container, false))
         screen = console
         console.title.text = "UPDATES"
-        console.body.text = "Local references and redacted events only. App B private storage is not opened. A missed callback does not create another financial request."
-        console.input.hint = "Request id for status or replay cursor"
+        console.body.text = "Transaction history and redacted events. Unresolved payments are handled on the Recovery screen. A missed callback does not create another financial request."
+        console.input.hint = "Replay cursor"
         console.primary.text = "Refresh"
         console.secondary.text = "Status"
         console.tertiary.text = "Replay"
@@ -59,7 +59,7 @@ class UpdatesFragment : Fragment() {
             )
             val detail = when (tab) {
                 "Events" -> events.map {
-                    ConsoleLine(it.eventId, it.stage, "seq ${it.sequence} · ${it.requestId}", ConsoleLine.Tone.INFO)
+                    ConsoleLine(it.eventId, it.stage, "seq ${it.sequence}", ConsoleLine.Tone.INFO)
                 }
                 "History" -> history.map {
                     ConsoleLine(it.id.toString(), it.state, it.detail, ConsoleLine.Tone.NEUTRAL)
@@ -75,16 +75,21 @@ class UpdatesFragment : Fragment() {
 
     private fun requestLine(id: String, request: com.dotroid.ee.integrationlab.storage.LocalRequestReferenceEntity) = ConsoleLine(
         id = id,
-        title = "${request.transactionType} · ${request.amountMinor} ${request.currency}",
-        subtitle = "status ${request.lastStatus} · authoritative ${request.authoritative} · fingerprint ${request.fingerprint.take(12)}",
+        title = "${request.transactionType} · ${runCatching { com.dotroid.ee.integrationlab.model.Money.formatMinor(request.amountMinor, request.currency) }.getOrDefault("${request.amountMinor} ${request.currency}")}",
+        subtitle = "status ${request.lastStatus} · ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(request.createdEpochMs))}",
         tone = if (request.authoritative) ConsoleLine.Tone.SUCCESS else ConsoleLine.Tone.WARNING,
     )
 
     private fun status() {
-        val requestId = screen?.input?.text?.toString().orEmpty().ifBlank { return }
         viewLifecycleOwner.lifecycleScope.launch {
-            val result = (requireActivity().application as GatewayHost).gateway.queryStatus(requestId)
-            Toast.makeText(requireContext(), "${result.category} ${result.errorCode}: ${result.message}", Toast.LENGTH_LONG).show()
+            val requests = (requireActivity().application as StorageHost).database.evidence().requests()
+            val target = requests.firstOrNull { !it.authoritative } ?: requests.firstOrNull()
+            if (target == null) {
+                Toast.makeText(requireContext(), "No stored transaction to inquire.", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val result = (requireActivity().application as GatewayHost).gateway.queryStatus(target.requestId)
+            Toast.makeText(requireContext(), result.message ?: result.category, Toast.LENGTH_LONG).show()
         }
     }
 

@@ -187,8 +187,24 @@
                     android:layout_width="match_parent"
                     android:layout_height="72dp"
                     android:layout_marginTop="8dp"
-                    android:text="PAY\nSubmit and monitor transactions"
+                    android:text="PAY\nEnter an amount and continue"
                     app:backgroundTint="@color/teal" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/balance_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="72dp"
+                    android:layout_marginTop="8dp"
+                    android:text="BALANCE\nAuthorized balance inquiry"
+                    app:backgroundTint="@color/teal" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/recovery_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="72dp"
+                    android:layout_marginTop="8dp"
+                    android:text="RECOVERY\nUnresolved payment status"
+                    app:backgroundTint="@color/amber" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/updates_button"

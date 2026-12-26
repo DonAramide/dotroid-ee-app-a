@@ -30,7 +30,8 @@ class SettingsFragment : Fragment() {
         val console = ConsoleScreen(inflater.inflate(com.dotroid.ee.integrationlab.common.R.layout.screen_console, container, false))
         screen = console
         console.title.text = "SETTINGS"
-        console.body.text = "Schema ${ConfigurationCatalog.SOURCE}. Local draft editors mirror App B keys. Apply/validate call the genuine ConfigurationClient. Open App B SETTINGS via tokenized launchProductUi."
+        console.body.text = "Terminal information is read-only. Processor secrets are not shown. LAB configuration editing remains below."
+        viewLifecycleOwner.lifecycleScope.launch { showTerminalInformation() }
         console.input.hint = "Filter properties"
         console.primary.text = "Validate"
         console.secondary.text = "Apply"
@@ -44,6 +45,32 @@ class SettingsFragment : Fragment() {
         console.input.addTextChangedListener(SimpleWatcher { render() })
         render()
         return console.root
+    }
+
+    private suspend fun showTerminalInformation() {
+        val gateway = (requireActivity().application as GatewayHost).gateway
+        val configuration = com.dotroid.ee.integrationlab.model.TerminalPaymentConfiguration.parse(
+            gateway.effectiveConfiguration("terminal_payment"),
+        )
+        val snapshot = gateway.connection.value
+        val host = requireActivity().application as GatewayHost
+        screen?.body?.text = buildString {
+            appendLine("TERMINAL")
+            if (!configuration.available) {
+                appendLine(configuration.reason ?: "Terminal configuration is unavailable.")
+            } else {
+                appendLine("Terminal ID: ${configuration.terminalId}")
+                appendLine("Merchant ID: ${configuration.merchantId}")
+                appendLine("Currency: ${configuration.defaultCurrency}")
+                appendLine("Configuration version: ${configuration.configurationVersion}")
+                appendLine("Environment: ${configuration.environment}")
+                appendLine("Payment eligibility: ${if (configuration.financialExecution) "eligible" else "not eligible"}")
+            }
+            appendLine("EE connection: ${snapshot.state}")
+            appendLine("Application: ${host.appVersionName}")
+            appendLine()
+            append("LAB · Schema ${ConfigurationCatalog.SOURCE}. Local draft editors mirror App B keys. Apply/validate call the genuine ConfigurationClient.")
+        }
     }
 
     private fun render() {

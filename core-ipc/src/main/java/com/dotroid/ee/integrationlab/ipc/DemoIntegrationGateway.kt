@@ -66,6 +66,8 @@ class DemoIntegrationGateway(
 
     override fun setPreview(enabled: Boolean) = lab.setPreview(enabled)
 
+    override suspend fun effectiveConfiguration(scope: String): String? = null
+
     private fun illustrative(interfaceName: String, methodName: String): InvocationResult = InvocationResult(
         authoritative = false,
         category = "BLOCKED",

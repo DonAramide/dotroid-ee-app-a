@@ -84,6 +84,9 @@ interface IntegrationGateway {
     /** Protocol 1006: submit a Quasar-signed approval token. */
     suspend fun submitAttestationApprovalToken(token: String): AttestationStepResult =
         AttestationStepResult(false, null, "UNSUPPORTED", "No EE attestation in this mode.")
+
+    /** Read-only EE configuration. Pay App never writes financial assignment fields. */
+    suspend fun effectiveConfiguration(scope: String): String? = null
 }
 
 interface GatewayHost {

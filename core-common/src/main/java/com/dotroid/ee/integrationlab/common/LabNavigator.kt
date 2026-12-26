@@ -3,6 +3,8 @@ package com.dotroid.ee.integrationlab.common
 interface LabNavigator {
     fun openSettings()
     fun openPay()
+    fun openBalance()
+    fun openRecovery()
     fun openUpdates()
     fun openExplorer()
     fun openRunner()

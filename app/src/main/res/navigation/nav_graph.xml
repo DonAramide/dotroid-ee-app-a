@@ -21,6 +21,14 @@
         android:name="com.dotroid.ee.integrationlab.pay.PayFragment"
         android:label="Pay" />
     <fragment
+        android:id="@+id/balanceFragment"
+        android:name="com.dotroid.ee.integrationlab.pay.BalanceFragment"
+        android:label="Balance" />
+    <fragment
+        android:id="@+id/recoveryFragment"
+        android:name="com.dotroid.ee.integrationlab.updates.RecoveryFragment"
+        android:label="Recovery" />
+    <fragment
         android:id="@+id/updatesFragment"
         android:name="com.dotroid.ee.integrationlab.updates.UpdatesFragment"
         android:label="Updates" />
