@@ -36,4 +36,5 @@ include(
     ":feature-security-tests",
     ":feature-reports",
     ":testing-support",
+    ":r84-fixture",
 )

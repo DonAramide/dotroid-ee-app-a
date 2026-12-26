@@ -20,6 +20,7 @@ dependencies {
     implementation(project(":core-model"))
     api(libs.room.runtime)
     api(libs.room.ktx)
+    implementation("androidx.sqlite:sqlite-framework:2.4.0")
     implementation(libs.datastore.preferences)
     implementation(libs.coroutines.android)
     ksp(libs.room.compiler)

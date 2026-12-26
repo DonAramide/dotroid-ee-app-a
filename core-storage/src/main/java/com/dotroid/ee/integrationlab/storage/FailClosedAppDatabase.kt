@@ -8,14 +8,25 @@ object FailClosedAppDatabase {
     const val VERSION = 1
 
     fun open(context: Context): AppDatabase {
+        val app = context.applicationContext
+        val file = app.getDatabasePath(NAME)
         val decision = PersistenceDatabaseInspector.inspect(
-            context.applicationContext,
+            app,
             NAME,
             expectedVersion = VERSION,
             supportedFromVersions = emptySet(),
         )
         PersistenceDatabaseInspector.requireOpenAllowed(decision, NAME)
-        return Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
+        val db = Room.databaseBuilder(app, AppDatabase::class.java, NAME)
+            .openHelperFactory(NonDestructiveRoomOpenHelperFactory())
             .build()
+        try {
+            db.openHelper.writableDatabase
+        } catch (error: Exception) {
+            runCatching { db.close() }
+            throw PersistenceBlockedException(PersistenceOpenPolicy.DIAG_CORRUPT, NAME)
+        }
+        SqliteHeaderInspector.markInitialized(file)
+        return db
     }
 }
