@@ -18,6 +18,12 @@
         <intent>
             <action android:name="com.dotroid.ee.action.UPDATES" />
         </intent>
+        <intent>
+            <action android:name="com.dotroid.ee.action.DIAGNOSTIC" />
+        </intent>
+        <intent>
+            <action android:name="com.dotroid.ee.action.PAY" />
+        </intent>
     </queries>
 
     <application

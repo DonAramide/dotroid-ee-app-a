@@ -113,7 +113,8 @@ class DiagnosticsFragment : Fragment() {
         console.input.hint = "Filter method"
         console.primary.text = "Refresh"
         console.secondary.text = "Clear"
-        console.tertiary.visibility = View.GONE
+        console.tertiary.visibility = View.VISIBLE
+        console.tertiary.text = "EE reader diagnostic"
         console.extra.visibility = View.GONE
         fun render() {
             val query = console.input.text?.toString().orEmpty()
@@ -133,6 +134,12 @@ class DiagnosticsFragment : Fragment() {
                 (requireActivity().application as DiagnosticHost).diagnostics.clear()
                 (requireActivity().application as StorageHost).database.evidence().clearInvocations()
                 render()
+            }
+        }
+        console.tertiary.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val result = (requireActivity().application as GatewayHost).gateway.launchProductUi("DIAGNOSTIC")
+                Toast.makeText(requireContext(), result.message, Toast.LENGTH_LONG).show()
             }
         }
         console.input.addTextChangedListener(com.dotroid.ee.integrationlab.common.SimpleWatcher { render() })
