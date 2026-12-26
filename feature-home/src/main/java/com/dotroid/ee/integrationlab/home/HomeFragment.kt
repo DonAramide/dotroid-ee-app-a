@@ -32,11 +32,21 @@ class HomeFragment : Fragment() {
         screen.disconnectButton.setOnClickListener { viewModel.disconnect() }
         screen.reconnectButton.setOnClickListener { viewModel.reconnect() }
         val navigator = requireActivity() as LabNavigator
-        screen.settingsButton.setOnClickListener { navigator.openSettings() }
+        screen.settingsButton.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val result = viewModel.gateway.launchProductUi("SETTINGS")
+                Toast.makeText(requireContext(), result.message, Toast.LENGTH_LONG).show()
+            }
+        }
         screen.payButton.setOnClickListener { navigator.openPay() }
         screen.balanceButton.setOnClickListener { navigator.openBalance() }
         screen.recoveryButton.setOnClickListener { navigator.openRecovery() }
-        screen.updatesButton.setOnClickListener { navigator.openUpdates() }
+        screen.updatesButton.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val result = viewModel.gateway.launchProductUi("UPDATES")
+                Toast.makeText(requireContext(), result.message, Toast.LENGTH_LONG).show()
+            }
+        }
         screen.runnerButton.setOnClickListener { navigator.openRunner() }
         screen.explorerButton.setOnClickListener { navigator.openExplorer() }
         screen.securityButton.setOnClickListener { navigator.openSecurity() }
