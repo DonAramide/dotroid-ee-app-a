@@ -28,6 +28,8 @@ interface IntegrationGateway {
     suspend fun cancel(requestId: String): InvocationResult
     suspend fun replay(afterSequenceExclusive: Long, maxEvents: Int): InvocationResult
     suspend fun launchProductUi(surface: String): ExternalLaunchResult
+    /** Retrieves the authoritative non-financial action result for the last launched request. */
+    suspend fun recoverProductUiResult(): ExternalLaunchResult? = null
     fun openExternal(action: String?): ExternalLaunchResult
     fun setPreview(enabled: Boolean)
 

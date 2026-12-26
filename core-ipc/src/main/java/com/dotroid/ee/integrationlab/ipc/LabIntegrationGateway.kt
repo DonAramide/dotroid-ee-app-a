@@ -672,20 +672,62 @@ class LabIntegrationGateway(
             ensurePlanes(setOf(Plane.PAYMENT))
             val descriptor = requirePayment().createProductUiLaunchDescriptor(surface)
             if (descriptor.launchToken.isBlank()) {
+                val busy = descriptor.requestId.isNotBlank() &&
+                    requirePayment().getStatus(descriptor.requestId).status == "BUSY"
                 return@withContext ExternalLaunchResult(
                     false,
-                    "$surface launch denied or unauthorized. launchToken blank. Mutual trust / PRODUCT_UI_LAUNCH privilege required.",
+                    if (busy) {
+                        "$surface BUSY. Another caller holds the reader. requestId=${descriptor.requestId}"
+                    } else {
+                        "$surface launch denied or unauthorized. launchToken blank. Mutual trust / PRODUCT_UI_LAUNCH privilege required."
+                    },
                 )
             }
+            context.getSharedPreferences("product_ui_results", Context.MODE_PRIVATE)
+                .edit()
+                .putString("requestId", descriptor.requestId)
+                .putString("surface", surface)
+                .apply()
             val intent = descriptor.toProductUiIntent().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
-            ExternalLaunchResult(true, "$surface launched with engine-issued token. Token value not logged.")
+            ExternalLaunchResult(
+                true,
+                "$surface launch accepted. requestId=${descriptor.requestId}. Launch is not the action result.",
+            )
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (error: Exception) {
             val typed = SdkErrorMapper.map(Plane.PAYMENT, error)
             ExternalLaunchResult(false, "$surface launch failed: ${typed.code} ${typed.message}")
         }
+    }
+
+    override suspend fun recoverProductUiResult(): ExternalLaunchResult? = withContext(ioDispatcher) {
+        val prefs = context.getSharedPreferences("product_ui_results", Context.MODE_PRIVATE)
+        val requestId = prefs.getString("requestId", null) ?: return@withContext null
+        val surface = prefs.getString("surface", "ACTION") ?: "ACTION"
+        val status = try {
+            ensurePlanes(setOf(Plane.PAYMENT))
+            requirePayment().getStatus(requestId)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            val typed = SdkErrorMapper.map(Plane.PAYMENT, error)
+            return@withContext ExternalLaunchResult(false, "$surface result unavailable: ${typed.code}")
+        }
+        val terminal = status.status in setOf("COMPLETED", "CANCELLED", "TIMEOUT", "FAILED", "UNSUPPORTED_ACTION", "BUSY")
+        if (!terminal) {
+            return@withContext ExternalLaunchResult(
+                true,
+                "$surface action still ${status.status.ifBlank { "PENDING" }}. requestId=$requestId. Launch is not the action result.",
+            )
+        }
+        val message = "$surface action result=${status.status} requestId=$requestId certainty=${status.submissionCertainty}"
+        prefs.edit().putString("lastResult", message).apply()
+        ExternalLaunchResult(
+            status.error == null && status.status != "BUSY",
+            message,
+        )
     }
 
     override fun openExternal(action: String?): ExternalLaunchResult = ExternalLauncher.open(context, action)

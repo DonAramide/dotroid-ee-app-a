@@ -6,8 +6,10 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
+import android.widget.Toast
 import com.dotroid.ee.integrationlab.common.LabNavigator
 import com.dotroid.ee.integrationlab.databinding.ActivityMainBinding
+import com.dotroid.ee.integrationlab.ipc.GatewayHost
 import com.dotroid.ee.integrationlab.storage.StorageHost
 import kotlinx.coroutines.launch
 
@@ -39,6 +41,14 @@ class MainActivity : AppCompatActivity(), LabNavigator {
     }
 
     private var navigator: (Int) -> Unit = {}
+
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            val result = (application as GatewayHost).gateway.recoverProductUiResult() ?: return@launch
+            Toast.makeText(this@MainActivity, result.message, Toast.LENGTH_LONG).show()
+        }
+    }
 
     override fun openSettings() = navigator(R.id.settingsFragment)
     override fun openPay() = navigator(R.id.payFragment)

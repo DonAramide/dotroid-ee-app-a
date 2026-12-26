@@ -118,6 +118,12 @@ class DiagnosticsFragment : Fragment() {
         console.extra.visibility = View.GONE
         fun render() {
             val query = console.input.text?.toString().orEmpty()
+            val recovered = requireActivity().getSharedPreferences("product_ui_results", android.content.Context.MODE_PRIVATE)
+                .getString("lastResult", null)
+            console.body.text = listOfNotNull(
+                "Allowlisted fields only. PINs, PANs, keys and launch tokens are not recorded.",
+                recovered,
+            ).joinToString("\n")
             val records = (requireActivity().application as DiagnosticHost).diagnostics.records.value
             console.adapter.submit(records.filter { query.isBlank() || it.methodName.contains(query, true) }.map { entry ->
                 ConsoleLine(
@@ -138,7 +144,8 @@ class DiagnosticsFragment : Fragment() {
         }
         console.tertiary.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
-                val result = (requireActivity().application as GatewayHost).gateway.launchProductUi("DIAGNOSTIC")
+                val gateway = (requireActivity().application as GatewayHost).gateway
+                val result = gateway.launchProductUi("DIAGNOSTIC")
                 Toast.makeText(requireContext(), result.message, Toast.LENGTH_LONG).show()
             }
         }
