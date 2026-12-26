@@ -23,6 +23,7 @@ import com.dotroid.ee.integrationlab.model.PlaneLinkState
 import com.dotroid.ee.integrationlab.model.StatusClassifier
 import com.dotroid.ee.integrationlab.model.StatusVerdict
 import com.dotroid.ee.integrationlab.model.SubmitDisposition
+import com.dotroid.ee.integrationlab.model.RestrictedTerminalConfiguration
 import com.dotroid.ee.integrationlab.model.TerminalPaymentConfiguration
 import com.dotroid.ee.integrationlab.model.TransactionCatalogue
 import com.dotroid.ee.integrationlab.model.TransactionDraft
@@ -37,6 +38,7 @@ class PayFragment : Fragment() {
     private var paymentLink: PlaneLinkState? = null
     private var busy = true
     private var configuration = TerminalPaymentConfiguration.unavailable("Loading terminal configuration…")
+    private var restricted = RestrictedTerminalConfiguration.unavailable("Loading restricted configuration…")
     private var lastSnapshot: ConnectionSnapshot? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -73,10 +75,13 @@ class PayFragment : Fragment() {
 
     private suspend fun loadConfiguration() {
         configuration = TerminalPaymentConfiguration.parse(gateway().effectiveConfiguration("terminal_payment"))
+        restricted = RestrictedTerminalConfiguration.parse(gateway().effectiveConfiguration("terminal_payment_restricted"))
         val screen = binding ?: return
         val types = configuration.allowedTransactionTypes.filter { it != "BALANCE_INQUIRY" }.ifEmpty { listOf("PURCHASE") }
         screen.typeSpinner.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, types)
-        val currencies = configuration.allowedCurrencies.ifEmpty { listOf(configuration.defaultCurrency).filter { it.isNotBlank() } }
+        val currencies = configuration.allowedCurrencies.ifEmpty {
+            listOf(configuration.defaultCurrency, restricted.displayCurrency).filter { it.isNotBlank() }
+        }
         if (currencies.size > 1) {
             screen.currencySpinner.visibility = View.VISIBLE
             screen.currencySpinner.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, currencies)
@@ -134,13 +139,18 @@ class PayFragment : Fragment() {
         val awaitingDiscovery = payFlow.coordinator.isAwaitingDiscovery()
         val ledgerGate = payFlow.ledger.gate()
         val snapshot = lastSnapshot ?: gateway().connection.value
-        val reason = configuration.readinessReason(
+        val financialReason = configuration.readinessReason(
             eeConnected = snapshot.link(Plane.PAYMENT) == PlaneLinkState.CONNECTED,
             paymentsDisabled = snapshot.paymentGateOpen != true,
             discoveryComplete = !awaitingDiscovery &&
                 payFlow.ledger.discoveryState() == com.dotroid.ee.integrationlab.model.UnresolvedObligationLedger.DiscoveryState.COMPLETE,
             obligationBlocked = ledgerGate is LedgerGate.Blocked || inquiry || payFlow.coordinator.current().phase.mayHaveReachedService,
         )
+        val reason = if (!configuration.available && restricted.available) {
+            restricted.readinessText()
+        } else {
+            financialReason
+        }
         val reconnecting = paymentLink == PlaneLinkState.RECONNECTING
         val ledgerClear = ledgerGate is LedgerGate.Clear && !awaitingDiscovery
         val ready = reason == null && !busy && !reconnecting && ledgerClear

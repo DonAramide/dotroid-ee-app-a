@@ -71,6 +71,8 @@ data class TerminalPaymentConfiguration(
             )
         }
 
+        internal fun parseFlat(raw: String): Map<String, String>? = flatJson(raw)
+
         private fun flatJson(raw: String): Map<String, String>? {
             val text = raw.trim()
             if (!text.startsWith("{") || !text.endsWith("}")) return null

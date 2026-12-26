@@ -52,12 +52,24 @@ class SettingsFragment : Fragment() {
         val configuration = com.dotroid.ee.integrationlab.model.TerminalPaymentConfiguration.parse(
             gateway.effectiveConfiguration("terminal_payment"),
         )
+        val restricted = com.dotroid.ee.integrationlab.model.RestrictedTerminalConfiguration.parse(
+            gateway.effectiveConfiguration("terminal_payment_restricted"),
+        )
         val snapshot = gateway.connection.value
         val host = requireActivity().application as GatewayHost
         screen?.body?.text = buildString {
             appendLine("TERMINAL")
             if (!configuration.available) {
                 appendLine(configuration.reason ?: "Terminal configuration is unavailable.")
+                if (restricted.available) {
+                    appendLine("Institution: ${restricted.institutionDisplayName.ifBlank { "unavailable" }}")
+                    appendLine("Device: ${restricted.deviceId}")
+                    appendLine("Enrollment: ${restricted.lifecycleState}")
+                    appendLine("Synchronization: ${restricted.configurationSyncStatus}")
+                    appendLine("Display currency: ${restricted.displayCurrency.ifBlank { "unavailable" }}")
+                    appendLine("Trust tier: ${restricted.attestationTrustTier}")
+                    appendLine("Financial readiness: ${restricted.financialReadinessReason}")
+                }
             } else {
                 appendLine("Terminal ID: ${configuration.terminalId}")
                 appendLine("Merchant ID: ${configuration.merchantId}")
