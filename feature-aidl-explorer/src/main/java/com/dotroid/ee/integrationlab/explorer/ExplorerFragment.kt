@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
@@ -88,17 +89,52 @@ private fun showMethod(fragment: Fragment, method: PublicMethodRecord) {
         .setTitle(method.key)
         .setMessage(message)
         .setPositiveButton("Execute") { _, _ ->
-            fragment.viewLifecycleOwner.lifecycleScope.launch {
-                val result = gateway.invoke(
-                    method,
-                    mapOf("methodName" to method.methodName, "interfaceName" to method.interfaceName),
-                )
-                Toast.makeText(fragment.requireContext(), "${result.category} ${result.errorCode}", Toast.LENGTH_LONG).show()
-            }
+            executeMethod(fragment, gateway, method)
         }
         .setNeutralButton("Copy") { _, _ ->
             val clipboard = fragment.requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("method", message))
+        }
+        .setNegativeButton("Close", null)
+        .show()
+}
+
+private val REQUEST_ID_METHODS = setOf(
+    "getTransactionStatus",
+    "cancelTransaction",
+    "replayEvents",
+    "createPaymentLaunchDescriptor",
+)
+
+private fun executeMethod(
+    fragment: Fragment,
+    gateway: com.dotroid.ee.integrationlab.ipc.IntegrationGateway,
+    method: PublicMethodRecord,
+) {
+    val base = mutableMapOf(
+        "methodName" to method.methodName,
+        "interfaceName" to method.interfaceName,
+    )
+    if (method.methodName !in REQUEST_ID_METHODS) {
+        fragment.viewLifecycleOwner.lifecycleScope.launch {
+            val result = gateway.invoke(method, base)
+            Toast.makeText(fragment.requireContext(), "${result.category} ${result.errorCode}", Toast.LENGTH_LONG).show()
+        }
+        return
+    }
+    val input = EditText(fragment.requireContext()).apply {
+        hint = "requestId"
+        setSingleLine()
+    }
+    AlertDialog.Builder(fragment.requireContext())
+        .setTitle("${method.methodName} requestId")
+        .setView(input)
+        .setPositiveButton("Execute") { _, _ ->
+            val requestId = input.text?.toString()?.trim().orEmpty()
+            fragment.viewLifecycleOwner.lifecycleScope.launch {
+                val result = gateway.invoke(method, base + mapOf("requestId" to requestId))
+                Toast.makeText(fragment.requireContext(), "${result.category} ${result.errorCode}: ${result.message}", Toast.LENGTH_LONG).show()
+            }
         }
         .setNegativeButton("Close", null)
         .show()

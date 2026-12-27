@@ -104,7 +104,7 @@ class PayFragment : Fragment() {
         val link = snapshot.link(Plane.PAYMENT)
         val previous = paymentLink
         paymentLink = link
-        if (previous != null && previous != PlaneLinkState.CONNECTED && link == PlaneLinkState.CONNECTED) {
+        if ((previous == null || previous != PlaneLinkState.CONNECTED) && link == PlaneLinkState.CONNECTED) {
             val payFlow = flow ?: return refresh()
             viewLifecycleOwner.lifecycleScope.launch {
                 busy = true
@@ -316,9 +316,12 @@ class PayFragment : Fragment() {
         busy = true
         refresh()
         viewLifecycleOwner.lifecycleScope.launch {
-            payFlow.refreshObligations()
+            val report = payFlow.refreshObligations()
             if (!payFlow.coordinator.isAwaitingDiscovery()) {
                 showInquiry(payFlow.inquire(), "Status")
+            } else if (report.discovery is com.dotroid.ee.integrationlab.model.EeDiscoveryOutcome.Complete) {
+                binding?.payResult?.text =
+                    "Discovery complete. ${report.obligations.size} unresolved obligation(s) remain. Recovery is required before a new payment."
             } else {
                 binding?.payResult?.text = "Unresolved-obligation discovery is still required."
             }

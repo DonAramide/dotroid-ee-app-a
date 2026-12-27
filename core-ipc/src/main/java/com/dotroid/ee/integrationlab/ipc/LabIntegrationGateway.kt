@@ -715,6 +715,13 @@ class LabIntegrationGateway(
             val typed = SdkErrorMapper.map(Plane.PAYMENT, error)
             return@withContext ExternalLaunchResult(false, "$surface result unavailable: ${typed.code}")
         }
+        if (status.error?.code == PaymentErrorCodes.NOT_FOUND ||
+            (status.status.isBlank() && status.error != null)
+        ) {
+            val message = "$surface action result=NOT_FOUND requestId=$requestId certainty=${status.submissionCertainty}"
+            prefs.edit().putString("lastResult", message).apply()
+            return@withContext ExternalLaunchResult(false, message)
+        }
         val terminal = status.status in setOf("COMPLETED", "CANCELLED", "TIMEOUT", "FAILED", "UNSUPPORTED_ACTION", "BUSY")
         if (!terminal) {
             return@withContext ExternalLaunchResult(
