@@ -19,6 +19,7 @@ import com.dotroid.ee.integrationlab.model.ReconciliationRecordVerifier
 import com.dotroid.ee.integrationlab.model.ReleaseDecision
 import com.dotroid.ee.integrationlab.model.ReleaseRejection
 import com.dotroid.ee.integrationlab.model.RequestPhase
+import com.dotroid.ee.integrationlab.model.SubmitDisposition
 import com.dotroid.ee.integrationlab.model.TransactionDraft
 import com.dotroid.ee.integrationlab.model.UnresolvedObligationLedger
 import kotlinx.coroutines.Dispatchers
@@ -104,6 +105,50 @@ class PaymentFlowRecoveryTest {
         assertEquals(1, port.discoveryCount.get())
         assertEquals(listOf(sent.record.requestId), port.submittedRequestIds.toList())
         assertNotEquals(DurableRequestCoordinator.AWAITING_DISCOVERY_ID, sent.record.requestId)
+    }
+
+    @Test
+    fun engineeringTestMintsAfterDiscoveryWithoutClearingUnresolvedObligations() = runBlocking {
+        val port = FakePaymentPort().apply {
+            discoveryOutcome = eeHolds(unresolved("old-a"))
+            statusOutcome = { stillUnknown }
+            submitOutcome = { draft ->
+                assertEquals("ENGINEERING_TEST", draft.transactionType)
+                assertEquals(2200L, draft.amountMinor)
+                FakePaymentPort.submitResult(SubmitDisposition.ACCEPTED)
+            }
+        }
+        val flow = coldStart(port)
+        val blockedPurchase = flow.submit(draft()) as FlowSubmitResult.Blocked
+        assertEquals(BlockReason.EE_UNRESOLVED_TRANSACTIONS, blockedPurchase.reason)
+        assertEquals(0, port.submitCount)
+
+        val engineering: (String, String) -> TransactionDraft = { requestId, correlationId ->
+            TransactionDraft(
+                requestId = requestId,
+                correlationId = correlationId,
+                transactionType = "ENGINEERING_TEST",
+                amountMinor = 2200,
+                currency = "NGN",
+                merchantId = "",
+                terminalId = "",
+                primaryProcessor = null,
+                secondaryProcessor = null,
+                routingPolicy = "SAFE_ONLY",
+                timeoutSeconds = 60,
+                originalReference = null,
+                clientReference = "engineering-test",
+                description = "ENGINEERING TEST NGN 22.00",
+            )
+        }
+        val sent = flow.submitEngineering(engineering) as FlowSubmitResult.Sent
+        assertEquals(SubmitDisposition.ACCEPTED, sent.disposition)
+        assertEquals(1, port.submitCount)
+        assertNotEquals(DurableRequestCoordinator.AWAITING_DISCOVERY_ID, sent.record.requestId)
+        assertEquals(listOf("old-a"), flow.ledger.blocking().map { it.transaction.requestId })
+        val stillBlocked = flow.submit(draft()) as FlowSubmitResult.Blocked
+        assertEquals(BlockReason.EE_UNRESOLVED_TRANSACTIONS, stillBlocked.reason)
+        assertEquals(1, port.submitCount)
     }
 
     @Test

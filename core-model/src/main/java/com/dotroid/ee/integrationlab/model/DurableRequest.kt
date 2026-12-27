@@ -319,6 +319,18 @@ class DurableRequestCoordinator(
         true
     }
 
+    /**
+     * Mints the first requestId after a complete EE discovery so an isolated engineering TEST
+     * can be submitted. Unresolved financial obligations stay in the ledger; this does not
+     * authorize a new purchase.
+     */
+    fun mintAfterCompleteDiscoveryForEngineering(): Boolean = synchronized(lock) {
+        if (!awaitingDiscovery) return false
+        awaitingDiscovery = false
+        persist(PendingRequestRecord(newId(), newId(), RequestPhase.READY, updatedEpochMs = clock()))
+        true
+    }
+
     /** False while the record is unreadable or absent: there is no requestId to query. */
     fun needsStatusInquiry(): Boolean = synchronized(lock) {
         !recordUnreadable && !awaitingDiscovery && (statusInquiryRequired || record.phase.mayHaveReachedService)

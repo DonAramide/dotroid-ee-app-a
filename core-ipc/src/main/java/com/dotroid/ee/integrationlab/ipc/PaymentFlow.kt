@@ -94,6 +94,17 @@ class PaymentFlow(
      */
     suspend fun submitEngineering(build: (requestId: String, correlationId: String) -> TransactionDraft): FlowSubmitResult =
         mutex.withLock {
+            if (ledger.discoveryState() != UnresolvedObligationLedger.DiscoveryState.COMPLETE) discoverLocked()
+            if (ledger.discoveryState() != UnresolvedObligationLedger.DiscoveryState.COMPLETE) {
+                return@withLock FlowSubmitResult.Blocked(
+                    BlockReason.EE_DISCOVERY_FAILED,
+                    coordinator.current().requestId,
+                    detail = "Engineering TEST waits for a complete EE discovery.",
+                )
+            }
+            if (coordinator.isAwaitingDiscovery()) {
+                withContext(storeDispatcher) { coordinator.mintAfterCompleteDiscoveryForEngineering() }
+            }
             val current = withContext(storeDispatcher) { coordinator.beginPayment(newCorrelationId) }
             val draft = build(current.requestId, current.correlationId)
             if (draft.transactionType != "ENGINEERING_TEST") {
