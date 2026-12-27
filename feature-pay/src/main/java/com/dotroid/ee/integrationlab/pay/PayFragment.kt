@@ -50,6 +50,7 @@ class PayFragment : Fragment() {
         val screen = binding ?: return
         screen.payNotice.text = "Amount and authorized transaction type only. Merchant, terminal, currency and processor routing come from the institution assignment."
         screen.submitButton.setOnClickListener { submit() }
+        screen.engineeringTestButton.setOnClickListener { submitEngineeringTest() }
         screen.statusButton.setOnClickListener { query() }
         screen.cancelButton.setOnClickListener { cancel() }
         screen.typeSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
@@ -132,7 +133,7 @@ class PayFragment : Fragment() {
         val payFlow = flow
         if (payFlow == null) {
             screen.readiness.text = "Loading durable request state…"
-            listOf(screen.submitButton, screen.statusButton, screen.cancelButton).forEach { it.isEnabled = false }
+            listOf(screen.submitButton, screen.engineeringTestButton, screen.statusButton, screen.cancelButton).forEach { it.isEnabled = false }
             return
         }
         val inquiry = payFlow.coordinator.needsStatusInquiry()
@@ -156,8 +157,54 @@ class PayFragment : Fragment() {
         val ready = reason == null && !busy && !reconnecting && ledgerClear
         screen.readiness.text = reason ?: "Terminal ready for an authorized payment."
         screen.submitButton.isEnabled = ready
+        screen.engineeringTestButton.isEnabled = !busy && !reconnecting &&
+            snapshot.link(Plane.PAYMENT) == PlaneLinkState.CONNECTED
         screen.statusButton.isEnabled = !busy
         screen.cancelButton.isEnabled = !busy
+    }
+
+    private fun submitEngineeringTest() {
+        val screen = binding ?: return
+        val payFlow = flow ?: return
+        if ((lastSnapshot ?: gateway().connection.value).link(Plane.PAYMENT) != PlaneLinkState.CONNECTED) {
+            screen.payResult.text = "NOT_SUBMITTED\nEE is disconnected."
+            return
+        }
+        val build: (String, String) -> TransactionDraft = { requestId, correlationId ->
+            TransactionDraft(
+                requestId = requestId,
+                correlationId = correlationId,
+                transactionType = "ENGINEERING_TEST",
+                amountMinor = 2200,
+                currency = "NGN",
+                merchantId = "",
+                terminalId = "",
+                primaryProcessor = null,
+                secondaryProcessor = null,
+                routingPolicy = "SAFE_ONLY",
+                timeoutSeconds = 60,
+                originalReference = null,
+                clientReference = "engineering-test",
+                description = "ENGINEERING TEST NGN 22.00",
+            )
+        }
+        busy = true
+        refresh()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val outcome = payFlow.submitEngineering(build)
+            when (outcome) {
+                is FlowSubmitResult.Blocked -> binding?.payResult?.text = blockedText(outcome)
+                is FlowSubmitResult.Sent -> {
+                    recordEvidence(outcome)
+                    binding?.payResult?.text = "ENGINEERING TEST\n" + sentText(outcome)
+                    if (outcome.disposition == SubmitDisposition.ACCEPTED) {
+                        showInquiry(payFlow.inquire(), "Engineering TEST status inquiry")
+                    }
+                }
+            }
+            busy = false
+            refresh()
+        }
     }
 
     private fun submit() {

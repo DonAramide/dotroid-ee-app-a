@@ -75,6 +75,12 @@
             android:text="Continue" />
 
         <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/engineering_test_button"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="Engineering TEST NGN 22.00" />
+
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/status_button"
             android:layout_width="match_parent"
             android:layout_height="48dp"

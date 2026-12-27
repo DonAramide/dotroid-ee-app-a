@@ -431,6 +431,6 @@ class UnresolvedObligationLedger(
     }
 
     companion object {
-        val TERMINAL_OUTCOMES = setOf("APPROVED", "DECLINED", "CANCELLED", "FAILED", "REVERSED")
+        val TERMINAL_OUTCOMES = setOf("APPROVED", "DECLINED", "CANCELLED", "FAILED", "REVERSED", "TEST_REQUEST_ACCEPTED")
     }
 }

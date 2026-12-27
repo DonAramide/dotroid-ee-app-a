@@ -77,7 +77,7 @@ object StatusClassifier {
      * submission certainty on the record, so this status is checked before certainty.
      */
     const val CLOSED_SYNTHETIC_NO_FINANCIAL_EFFECT = "CLOSED_SYNTHETIC_NO_FINANCIAL_EFFECT"
-    private val terminalStatuses = setOf("APPROVED", "DECLINED", "CANCELLED", "FAILED")
+    private val terminalStatuses = setOf("APPROVED", "DECLINED", "CANCELLED", "FAILED", "TEST_REQUEST_ACCEPTED")
     private val inProgressStatuses = setOf("RECEIVED", "ACCEPTED", "WAITING_FOR_CARD", "PROCESSING")
     private val uncertainCertainties = setOf("UNKNOWN", "SUBMISSION_IN_PROGRESS")
 

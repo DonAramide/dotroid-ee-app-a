@@ -45,6 +45,7 @@ object TransactionCatalogue {
         "TRANSFER",
         "REVERSAL",
         "TRANSACTION_STATUS",
+        "ENGINEERING_TEST",
     )
 
     val currencies = listOf("NGN", "USD", "GBP", "EUR", "GHS", "KES", "ZAR", "JPY")

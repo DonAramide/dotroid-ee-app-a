@@ -88,6 +88,30 @@ class PaymentFlow(
 ) {
     private val mutex = Mutex()
 
+    /**
+     * Isolated engineering TEST submit. Does not admit a financial purchase and does not
+     * clear historical unresolved obligations. Financial [submit] remains gated.
+     */
+    suspend fun submitEngineering(build: (requestId: String, correlationId: String) -> TransactionDraft): FlowSubmitResult =
+        mutex.withLock {
+            val current = withContext(storeDispatcher) { coordinator.beginPayment(newCorrelationId) }
+            val draft = build(current.requestId, current.correlationId)
+            if (draft.transactionType != "ENGINEERING_TEST") {
+                return@withLock FlowSubmitResult.Blocked(BlockReason.OUTCOME_UNRESOLVED, current.requestId)
+            }
+            val fingerprint = draft.fingerprint()
+            val marked = withContext(storeDispatcher) { coordinator.markSubmitting(fingerprint) }
+            if (marked == null || marked.requestId != draft.requestId) {
+                val coordinatorGate = coordinator.submitGate(fingerprint)
+                val reason = (coordinatorGate as? SubmitGate.Blocked)?.reason ?: BlockReason.OUTCOME_UNRESOLVED
+                return@withLock FlowSubmitResult.Blocked(reason, current.requestId)
+            }
+            val result = port.submit(draft)
+            val disposition = result.submitDisposition ?: SubmitDisposition.OUTCOME_UNKNOWN
+            val record = withContext(storeDispatcher) { coordinator.onSubmitOutcome(disposition) }
+            FlowSubmitResult.Sent(record, disposition, result)
+        }
+
     suspend fun submit(build: (requestId: String, correlationId: String) -> TransactionDraft): FlowSubmitResult =
         mutex.withLock {
             if (ledger.discoveryState() != UnresolvedObligationLedger.DiscoveryState.COMPLETE) discoverLocked()
