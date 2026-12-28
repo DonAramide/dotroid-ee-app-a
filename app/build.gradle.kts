@@ -13,8 +13,8 @@ android {
         applicationId = "com.dotroid.ee.integrationlab"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.0.12-engineering-test"
+        versionCode = 21
+        versionName = "1.0.15-institute-card"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

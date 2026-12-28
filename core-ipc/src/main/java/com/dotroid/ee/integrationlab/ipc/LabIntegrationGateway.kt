@@ -532,13 +532,25 @@ class LabIntegrationGateway(
                 errorCode = snapshot.error?.code,
             )
             val category = if (snapshot.error == null) "PASS" else "FAIL"
+            val outcome = runCatching { requirePayment().replayEvents(requestId, 0, 50).events }
+                .getOrNull()
+                ?.lastOrNull { !it.responseCode.isNullOrBlank() || it.safeDisplayMessage.isNotBlank() }
+            val timedOut = outcome?.safeDisplayMessage == "pin_timeout" ||
+                outcome?.safeDisplayMessage == "PIN entry timed out"
+            val responseCode = outcome?.responseCode?.takeIf { it.isNotBlank() }
+                ?: "TO".takeIf { timedOut }
+            val outcomeMessage = if (timedOut) "PIN entry timed out" else outcome?.safeDisplayMessage?.takeIf { it.isNotBlank() }
             InvocationResult(
                 authoritative = true,
                 category = category,
                 errorCode = snapshot.error?.category ?: snapshot.status,
-                message = "status=${snapshot.status} certainty=${snapshot.submissionCertainty} " +
-                    "enquiryRequired=${snapshot.enquiryRequired}" +
-                    (snapshot.error?.let { " error=${it.category}" } ?: ""),
+                message = listOfNotNull(
+                    responseCode?.let { "Response code $it" },
+                    outcomeMessage,
+                    "status=${snapshot.status} certainty=${snapshot.submissionCertainty} " +
+                        "enquiryRequired=${snapshot.enquiryRequired}" +
+                        (snapshot.error?.let { " error=${it.category}" } ?: ""),
+                ).joinToString("\n"),
                 durationMs = 0,
                 sanitized = Redactor.sanitize(
                     mapOf(
@@ -1418,7 +1430,8 @@ class LabIntegrationGateway(
         /** Sanitized submit-result key: whether the EE requires its PAY screen for this payment. */
         const val LAUNCH_REQUIRED_KEY = "launchRequired"
         private const val CARD_ENTRY_TIMEOUT_MS = 60_000L
-        private val CARD_ENTRY_TECHNOLOGIES = listOf("CONTACT", "CONTACTLESS")
+        // The Topwise MP45P adapter exposes contact entry only and rejects CONTACTLESS.
+        private val CARD_ENTRY_TECHNOLOGIES = listOf("CONTACT")
 
         /** extensionsJson for the EE lifecycle contract. Only a validated UUID v4 is written, so no escaping is needed. */
         internal fun correlationExtensions(correlationId: String): String? =

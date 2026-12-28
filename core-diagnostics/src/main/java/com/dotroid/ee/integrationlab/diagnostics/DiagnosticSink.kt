@@ -15,13 +15,17 @@ class MemoryDiagnosticSink : DiagnosticSink {
     val records: StateFlow<List<IpcDiagnostic>> = mutable.asStateFlow()
 
     override suspend fun record(entry: IpcDiagnostic) {
-        entries.addFirst(entry)
-        while (entries.size > 400) entries.removeLast()
-        mutable.value = entries.toList()
+        synchronized(entries) {
+            entries.addFirst(entry)
+            while (entries.size > 400) entries.removeLast()
+            mutable.value = entries.toList()
+        }
     }
 
     fun clear() {
-        entries.clear()
-        mutable.value = emptyList()
+        synchronized(entries) {
+            entries.clear()
+            mutable.value = emptyList()
+        }
     }
 }

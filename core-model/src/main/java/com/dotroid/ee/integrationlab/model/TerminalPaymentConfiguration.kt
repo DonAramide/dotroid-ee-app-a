@@ -26,7 +26,9 @@ data class TerminalPaymentConfiguration(
     ): String? {
         if (!available) return reason ?: "Terminal configuration is unavailable."
         if (expiresAtEpochMs > 0 && nowMs >= expiresAtEpochMs) return "Terminal assignment has expired."
-        if (!financialExecution || deviceTrustEligibility !in setOf("hardware", "hardware_relaxed")) {
+        val eligible = deviceTrustEligibility in setOf("hardware", "hardware_relaxed") ||
+            (environment == "TEST" && deviceTrustEligibility == "software")
+        if (!financialExecution || !eligible) {
             return "This device is not financially eligible."
         }
         if (paymentEnablementStatus != "ENABLED") return "Payment execution is disabled."

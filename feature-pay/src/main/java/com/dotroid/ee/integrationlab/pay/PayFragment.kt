@@ -23,6 +23,7 @@ import com.dotroid.ee.integrationlab.model.PlaneLinkState
 import com.dotroid.ee.integrationlab.model.StatusClassifier
 import com.dotroid.ee.integrationlab.model.StatusVerdict
 import com.dotroid.ee.integrationlab.model.SubmitDisposition
+import com.dotroid.ee.integrationlab.model.RequestPhase
 import com.dotroid.ee.integrationlab.model.RestrictedTerminalConfiguration
 import com.dotroid.ee.integrationlab.model.TerminalPaymentConfiguration
 import com.dotroid.ee.integrationlab.model.TransactionCatalogue
@@ -146,6 +147,8 @@ class PayFragment : Fragment() {
             discoveryComplete = !awaitingDiscovery &&
                 payFlow.ledger.discoveryState() == com.dotroid.ee.integrationlab.model.UnresolvedObligationLedger.DiscoveryState.COMPLETE,
             obligationBlocked = ledgerGate is LedgerGate.Blocked || inquiry || payFlow.coordinator.current().phase.mayHaveReachedService,
+            // An expired configuration is reloaded by submit() before anything is sent.
+            nowMs = if (configuration.expiresAtEpochMs > 0) minOf(System.currentTimeMillis(), configuration.expiresAtEpochMs - 1) else System.currentTimeMillis(),
         )
         val reason = if (!configuration.available && restricted.available) {
             restricted.readinessText()
@@ -207,9 +210,37 @@ class PayFragment : Fragment() {
         }
     }
 
-    private fun submit() {
+    override fun onResume() {
+        super.onResume()
+        if (flow != null && !busy && configurationStale()) reloadConfiguration()
+        val payFlow = flow ?: return
+        if (busy || payFlow.coordinator.isAwaitingDiscovery()) return
+        val phase = payFlow.coordinator.current().phase
+        if (phase != RequestPhase.READY) query()
+    }
+
+    private fun configurationStale(): Boolean =
+        !configuration.available ||
+            (configuration.expiresAtEpochMs > 0 && System.currentTimeMillis() >= configuration.expiresAtEpochMs - 30_000L)
+
+    private fun reloadConfiguration(then: () -> Unit = {}) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            busy = true
+            refresh()
+            loadConfiguration()
+            busy = false
+            refresh()
+            then()
+        }
+    }
+
+    private fun submit(reloaded: Boolean = false) {
         val screen = binding ?: return
         val payFlow = flow ?: return
+        if (!reloaded && configurationStale()) {
+            reloadConfiguration { submit(reloaded = true) }
+            return
+        }
         val blocked = configuration.readinessReason(
             eeConnected = (lastSnapshot ?: gateway().connection.value).link(Plane.PAYMENT) == PlaneLinkState.CONNECTED,
             paymentsDisabled = (lastSnapshot ?: gateway().connection.value).paymentGateOpen != true,
@@ -245,7 +276,7 @@ class PayFragment : Fragment() {
                         SubmitDisposition.ACCEPTED ->
                             if (outcome.result.sanitized[LabIntegrationGateway.LAUNCH_REQUIRED_KEY] == "true") {
                                 val entry = gateway().beginCardEntry(outcome.record.requestId, outcome.record.correlationId)
-                                binding?.payResult?.append("\n\nCard entry: ${entry.category}")
+                                binding?.payResult?.append("\n\nCard entry: ${entry.category} ${entry.message}")
                             }
                         else -> Unit
                     }

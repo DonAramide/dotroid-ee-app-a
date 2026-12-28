@@ -14,6 +14,9 @@ import com.dotroid.ee.payment.client.PaymentClient
 import com.dotroid.ee.payment.client.PaymentClientConfig
 import java.util.UUID
 
+/** A cold EE start on a low-RAM terminal can take well over 15 s; giving up early restarts it. */
+private const val COLD_START_BIND_TIMEOUT_MS = 45_000L
+
 class SdkPaymentLink(val client: PaymentClient) : PlaneLink {
     override val plane = Plane.PAYMENT
     override val selfReconnecting = true
@@ -46,7 +49,7 @@ class SdkEntryLink(val client: EeIpcClient) : PlaneLink {
     override fun isAlive() = isConnected() && runCatching { client.getHealth().success }.getOrDefault(false)
 
     override fun connect(): Boolean {
-        val result = client.connect()
+        val result = client.connect(COLD_START_BIND_TIMEOUT_MS)
         lastConnectResult = result
         return when (result.state) {
             EeConnectionState.AUTH_REJECTED -> throw GatewayError.ServiceIdentityMismatch(Plane.ENTRY, "ENTRY_AUTH_REJECTED")
@@ -73,6 +76,7 @@ class SdkPlaneLinkFactory(private val context: Context) : PlaneLinkFactory {
         val config = PaymentClientConfig(
             expectedPackage = AppBIdentity.PACKAGE,
             expectedCertSha256Pins = approvedCertificateSha256,
+            bindTimeoutMs = COLD_START_BIND_TIMEOUT_MS,
             autoReconnect = true,
             clientInstanceId = clientInstanceId,
         )
