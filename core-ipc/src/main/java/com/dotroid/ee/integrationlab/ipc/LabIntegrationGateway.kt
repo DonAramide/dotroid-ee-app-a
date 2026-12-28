@@ -363,6 +363,11 @@ class LabIntegrationGateway(
             originalRequestId = draft.originalReference,
             businessMetadataJson = draft.description?.let { JSONObject().put("notes", it).toString() },
             extensionsJson = correlationExtensions(draft.correlationId),
+            presentationConfigJson = if (com.dotroid.ee.integrationlab.common.ReceiptPrintPreference.enabled(context)) {
+                "{\"printReceiptAfterTransaction\":\"true\"}"
+            } else {
+                null
+            },
         )
         val safe = Redactor.sanitize(
             mapOf(
@@ -547,6 +552,7 @@ class LabIntegrationGateway(
                 message = listOfNotNull(
                     responseCode?.let { "Response code $it" },
                     outcomeMessage,
+                    receiptText(snapshot.receiptPayloadJson),
                     "status=${snapshot.status} certainty=${snapshot.submissionCertainty} " +
                         "enquiryRequired=${snapshot.enquiryRequired}" +
                         (snapshot.error?.let { " error=${it.category}" } ?: ""),
@@ -560,7 +566,7 @@ class LabIntegrationGateway(
                         "submissionCertainty" to snapshot.submissionCertainty,
                         "resultCategory" to category,
                     ),
-                ),
+                ) + receiptFields(snapshot.receiptPayloadJson),
                 paymentStatus = observation,
             )
         } catch (cancel: CancellationException) {
@@ -741,7 +747,7 @@ class LabIntegrationGateway(
                 "$surface action still ${status.status.ifBlank { "PENDING" }}. requestId=$requestId. Launch is not the action result.",
             )
         }
-        val message = "$surface action result=${status.status} requestId=$requestId certainty=${status.submissionCertainty}"
+        val message = productUiResultMessage(surface, status.status, requestId, status.submissionCertainty, status.receiptPayloadJson)
         prefs.edit().putString("lastResult", message).apply()
         ExternalLaunchResult(
             status.error == null && status.status != "BUSY",
@@ -1437,6 +1443,37 @@ class LabIntegrationGateway(
         internal fun correlationExtensions(correlationId: String): String? =
             if (PaymentCorrelation.isUuidV4(correlationId)) "{\"correlationId\":\"$correlationId\"}" else null
 
+        private fun receiptText(json: String?): String? {
+            if (json.isNullOrBlank()) return null
+            val receipt = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return null
+            fun field(key: String) = receipt.optString(key).ifBlank { "unavailable" }
+            val amount = if (receipt.optString("currency").isBlank()) {
+                "unavailable"
+            } else {
+                val minor = receipt.optLong("amountMinor")
+                "${receipt.optString("currency")} ${minor / 100}.${(minor % 100).toString().padStart(2, '0')}"
+            }
+            return listOf(
+                "Masked PAN: ${field("maskedPan")}",
+                "Card scheme: ${field("cardScheme")}",
+                "Cardholder: ${field("cardholderName")}",
+                "STAN: ${field("stan")}",
+                "RRN: ${field("rrn")}",
+                "Amount: $amount",
+                "Date: ${field("date")}",
+                "Time: ${field("time")}",
+                "AID: ${field("aid")}",
+                "Processor: ${field("processor")}",
+                "Response message: ${field("responseMessage")}",
+                "Response code: ${field("responseCode")}",
+            ).joinToString("\n")
+        }
+
+        private fun receiptFields(json: String?): Map<String, String> {
+            if (json.isNullOrBlank()) return emptyMap()
+            return mapOf("receiptPayload" to json.take(2000))
+        }
+
         private val LINK_DRIVEN_STATES = setOf(
             ConnectionState.CONNECTED,
             ConnectionState.PARTIALLY_CONNECTED,
@@ -1444,6 +1481,22 @@ class LabIntegrationGateway(
             ConnectionState.SERVICE_UNAVAILABLE,
         )
     }
+}
+
+internal fun productUiResultMessage(
+    surface: String,
+    status: String,
+    requestId: String,
+    certainty: String,
+    detail: String?,
+): String {
+    if (surface.equals("SETTINGS", ignoreCase = true) &&
+        status == "COMPLETED" &&
+        detail == "settings_saved"
+    ) {
+        return "Settings saved successfully"
+    }
+    return "$surface action result=$status requestId=$requestId certainty=$certainty"
 }
 
 object ExternalLauncher {

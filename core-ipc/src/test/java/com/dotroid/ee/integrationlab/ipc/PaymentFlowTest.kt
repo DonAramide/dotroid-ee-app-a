@@ -151,6 +151,57 @@ class PaymentFlowTest {
     }
 
     @Test
+    fun continueAfterRejectedEngineeringTestStartsANewPurchase() = runBlocking {
+        val port = FakePaymentPort().apply {
+            submitOutcome = { FakePaymentPort.submitResult(SubmitDisposition.REJECTED_BY_SERVICE) }
+        }
+        val flow = flow(port)
+        val engineering: (String, String) -> TransactionDraft = { requestId, correlationId ->
+            TransactionDraft(
+                requestId = requestId,
+                correlationId = correlationId,
+                transactionType = "ENGINEERING_TEST",
+                amountMinor = 2200,
+                currency = "NGN",
+                merchantId = "",
+                terminalId = "",
+                primaryProcessor = null,
+                secondaryProcessor = null,
+                routingPolicy = "SAFE_ONLY",
+                timeoutSeconds = 60,
+                originalReference = null,
+                clientReference = "engineering-test",
+                description = "ENGINEERING TEST NGN 22.00",
+            )
+        }
+        val rejected = flow.submitEngineering(engineering) as FlowSubmitResult.Sent
+        assertEquals(SubmitDisposition.REJECTED_BY_SERVICE, rejected.disposition)
+        assertEquals(RequestPhase.CONFIRMED_NOT_SUBMITTED, flow.coordinator.current().phase)
+        val rejectedId = rejected.record.requestId
+
+        port.submitOutcome = { FakePaymentPort.submitResult(SubmitDisposition.ACCEPTED) }
+        val purchase = flow.submit(draft(amount = 1800)) as FlowSubmitResult.Sent
+        assertEquals(SubmitDisposition.ACCEPTED, purchase.disposition)
+        assertNotEquals(rejectedId, purchase.record.requestId)
+        assertEquals(2, port.submitCount)
+    }
+
+    @Test
+    fun identicalRetryAfterConfirmedRejectionKeepsTheSameRequestId() = runBlocking {
+        val port = FakePaymentPort().apply {
+            submitOutcome = { FakePaymentPort.submitResult(SubmitDisposition.REJECTED_BY_SERVICE) }
+        }
+        val flow = flow(port)
+        val requestId = flow.coordinator.current().requestId
+        flow.submit(draft()) as FlowSubmitResult.Sent
+        port.submitOutcome = { FakePaymentPort.submitResult(SubmitDisposition.ACCEPTED) }
+        val retry = flow.submit(draft()) as FlowSubmitResult.Sent
+        assertEquals(SubmitDisposition.ACCEPTED, retry.disposition)
+        assertEquals(requestId, retry.record.requestId)
+        assertEquals(listOf(requestId, requestId), port.submittedRequestIds.toList())
+    }
+
+    @Test
     fun missingDispositionIsTreatedAsUnknown() = runBlocking {
         val port = FakePaymentPort().apply {
             submitOutcome = { InvocationResult(false, "FAIL", "X", "no disposition", 0) }

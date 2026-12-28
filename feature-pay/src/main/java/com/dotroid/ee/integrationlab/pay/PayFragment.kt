@@ -202,6 +202,8 @@ class PayFragment : Fragment() {
                     binding?.payResult?.text = "ENGINEERING TEST\n" + sentText(outcome)
                     if (outcome.disposition == SubmitDisposition.ACCEPTED) {
                         showInquiry(payFlow.inquire(), "Engineering TEST status inquiry")
+                    } else if (outcome.disposition == SubmitDisposition.REJECTED_BY_SERVICE) {
+                        payFlow.rotate()
                     }
                 }
             }

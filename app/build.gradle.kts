@@ -13,8 +13,8 @@ android {
         applicationId = "com.dotroid.ee.integrationlab"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "1.0.15-institute-card"
+        versionCode = 24
+        versionName = "1.0.18-institute-card"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -115,6 +115,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.uiautomator)
-    androidTestImplementation("com.dotroid.ee:ee-payment-api:0.5.12-r8r2-lab")
-    androidTestImplementation("com.dotroid.ee:ee-payment-client:0.5.12-r8r2-lab")
+    androidTestImplementation("com.dotroid.ee:ee-payment-api:0.5.13-receipt-lab")
+    androidTestImplementation("com.dotroid.ee:ee-payment-client:0.5.13-receipt-lab")
 }

@@ -11,6 +11,7 @@ import com.dotroid.ee.integrationlab.model.OperatorAuthorization
 import com.dotroid.ee.integrationlab.model.OperatorAuthorizer
 import com.dotroid.ee.integrationlab.model.PaymentCorrelation
 import com.dotroid.ee.integrationlab.model.PendingRequestRecord
+import com.dotroid.ee.integrationlab.model.RequestPhase
 import com.dotroid.ee.integrationlab.model.ReconciliationEvidence
 import com.dotroid.ee.integrationlab.model.ReconciliationRecordVerifier
 import com.dotroid.ee.integrationlab.model.ReleaseDecision
@@ -105,7 +106,7 @@ class PaymentFlow(
             if (coordinator.isAwaitingDiscovery()) {
                 withContext(storeDispatcher) { coordinator.mintAfterCompleteDiscoveryForEngineering() }
             }
-            val current = withContext(storeDispatcher) { coordinator.beginPayment(newCorrelationId) }
+            val current = prepareSubmitLocked(build)
             val draft = build(current.requestId, current.correlationId)
             if (draft.transactionType != "ENGINEERING_TEST") {
                 return@withLock FlowSubmitResult.Blocked(BlockReason.OUTCOME_UNRESOLVED, current.requestId)
@@ -130,7 +131,7 @@ class PaymentFlow(
             if (gate is LedgerGate.Blocked) {
                 return@withLock FlowSubmitResult.Blocked(gate.reason, coordinator.current().requestId, gate.requestIds, gate.detail)
             }
-            val current = withContext(storeDispatcher) { coordinator.beginPayment(newCorrelationId) }
+            val current = prepareSubmitLocked(build)
             val draft = build(current.requestId, current.correlationId)
             val fingerprint = draft.fingerprint()
             val marked = withContext(storeDispatcher) { coordinator.markSubmitting(fingerprint) }
@@ -207,6 +208,26 @@ class PaymentFlow(
         val evidence = ledger.clearanceEvidence(reference)
             ?: return@withLock ReleaseDecision.Rejected(ReleaseRejection.EVIDENCE_NOT_TERMINAL)
         withContext(storeDispatcher) { coordinator.releaseUnreadableAfterReconciliation(authorization, evidence, authorizer) }
+    }
+
+    /**
+     * Continue after a resolved request must mint a new requestId. The Pay screen has no separate
+     * rotation action, so a confirmed non-submission or a terminal outcome rotates here when the
+     * new payment is not an identical replay of a request the engine never accepted.
+     */
+    private suspend fun prepareSubmitLocked(
+        build: (requestId: String, correlationId: String) -> TransactionDraft,
+    ): PendingRequestRecord {
+        val current = coordinator.current()
+        if (current.phase.rotationAllowed && current.phase != RequestPhase.READY && ledger.gate() is LedgerGate.Clear) {
+            val probe = build(current.requestId, current.correlationId)
+            val identicalRejectedReplay = current.phase == RequestPhase.CONFIRMED_NOT_SUBMITTED &&
+                current.fingerprint == probe.fingerprint()
+            if (!identicalRejectedReplay) {
+                withContext(storeDispatcher) { coordinator.rotate() }
+            }
+        }
+        return withContext(storeDispatcher) { coordinator.beginPayment(newCorrelationId) }
     }
 
     private suspend fun discoverLocked(): EeDiscoveryOutcome {

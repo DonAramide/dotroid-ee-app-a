@@ -101,7 +101,19 @@ class SettingsFragment : Fragment() {
         } else {
             emptyList()
         }
-        val lines = reconciliation + ConfigurationCatalog.properties.filter {
+        val receipt = listOf(
+            ConsoleLine(
+                id = RECEIPT_ROW,
+                title = "Print receipt after transaction",
+                subtitle = if (com.dotroid.ee.integrationlab.common.ReceiptPrintPreference.enabled(requireContext())) {
+                    "On. Every payment asks the terminal to print."
+                } else {
+                    "Off. The terminal setting decides whether a receipt prints."
+                },
+                tone = ConsoleLine.Tone.INFO,
+            ),
+        )
+        val lines = receipt + reconciliation + ConfigurationCatalog.properties.filter {
             query.isBlank() || it.name.contains(query, true) || it.group.contains(query, true)
         }.map { property ->
             ConsoleLine(
@@ -118,6 +130,12 @@ class SettingsFragment : Fragment() {
     private fun edit(name: String) {
         if (name == RECONCILIATION_ROW) {
             (requireActivity() as LabNavigator).openReconciliation()
+            return
+        }
+        if (name == RECEIPT_ROW) {
+            val enabled = !com.dotroid.ee.integrationlab.common.ReceiptPrintPreference.enabled(requireContext())
+            com.dotroid.ee.integrationlab.common.ReceiptPrintPreference.setEnabled(requireContext(), enabled)
+            render()
             return
         }
         val property = ConfigurationCatalog.properties.first { it.name == name }
@@ -205,5 +223,6 @@ class SettingsFragment : Fragment() {
 
     private companion object {
         const val RECONCILIATION_ROW = "__lab_reconciliation__"
+        const val RECEIPT_ROW = "__print_receipt__"
     }
 }
